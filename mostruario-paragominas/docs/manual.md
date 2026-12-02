@@ -30,6 +30,24 @@ No celular, o menu fica embaixo: **Início, Requisições, Nova** (requisitante)
 O menu mostra só o que o seu perfil pode usar. A tela **Início** mostra as
 suas filas de trabalho (o que está esperando por você).
 
+### Buscar produto e ficha do produto
+
+Em qualquer tela, use **Buscar produto** no topo do menu lateral (no celular,
+a lupa no topo) ou tecle **Ctrl+K** (ou **/**). Digite parte do SKU, da
+descrição ou do fornecedor, escolha com ↑ ↓ e **Enter**.
+
+Abre a **ficha do produto**, com tudo numa tela:
+
+- **Em exposição**: em quais lojas está no mostruário, quanto e desde quando;
+- **Estoque no grupo**: saldo por filial (inclusive o atacado), curva e última
+  entrada, pela última importação do Winthor;
+- **Armazenado não exposto**: situação, prioridade e última conferência por filial;
+- **Requisições recentes** do produto.
+
+Quando o produto tem estoque e nenhuma loja o expõe, a ficha avisa. Nas listas
+(Em exposição, itens da requisição, Armazenado › Produtos), clique no nome do
+produto para abrir a ficha.
+
 ### Atualização automática e avisos
 
 Todas as telas (Início, listas, requisição aberta, Em exposição, painel e
@@ -65,6 +83,10 @@ no computador). No celular, ao voltar para o aplicativo, tudo é atualizado na h
      com 15 peças → 15 peças = 2,23 m²) e mostra a conversão ao lado.
    - Produtos sem medida na descrição continuam sendo pedidos na unidade deles (m², peça…).
 4. **Enviar para aprovação** — ou **Salvar rascunho** para terminar depois.
+
+**Pedir amostra**: na ficha do produto (busca ou clique no nome do produto),
+o botão **Pedir amostra** abre a nova requisição com o produto já incluído —
+é só ajustar a quantidade, a filial e enviar.
 
 Rascunhos só você vê. Para continuar um rascunho: **Requisições › Minhas**,
 abra a requisição e clique em **Editar**.
@@ -150,8 +172,9 @@ tudo o que voltou para o estoque no período (base para o lançamento no ERP).
 
 ## Relatórios
 
-Menu **Relatórios** (gestor, administrador, aprovadores e depósito). Filtre
-por período, filial e fornecedor.
+Menu **Relatórios** (gestor, administrador, aprovadores, depósito e perfis do
+Armazenado não exposto). No topo, escolha **Mostruário** ou **Armazenado não
+exposto**. Filtre por período, filial e fornecedor.
 
 | Aba | O que mostra |
 |---|---|
@@ -167,6 +190,10 @@ As telas ocupam toda a largura do monitor. Nas tabelas, os textos longos
 (produto, observação) quebram em linhas para evitar a rolagem lateral; só em
 telas pequenas, com muitas colunas, a tabela ainda rola para o lado.
 
+Quando um indicador ainda não tem base para cálculo, aparece **Sem dados
+ainda**. A **Evolução mensal** mostra os valores em número enquanto houver só
+um mês com movimento; o gráfico aparece a partir do segundo.
+
 Cada tabela tem **Excel**, **CSV** e **Imprimir / PDF** (na janela de
 impressão, escolha "Salvar como PDF").
 
@@ -177,7 +204,10 @@ cada loja e há quantos dias.
 
 ## Administrador
 
-Menu **Configuração**:
+Menu **Configuração** (abas **Cadastros** e **Usuários** para o
+administrador; **Estoque e políticas** para administrador e gestor). Para
+enviar planilhas e anexos, clique na área tracejada ou **arraste o arquivo**
+para ela.
 
 - **Cadastros › Produtos, Fornecedores, Filiais, Motivos** — inclua e edite.
   Registros não são apagados: desmarque **Ativo** para tirá-los de uso.
@@ -283,19 +313,20 @@ sem mexer no Mostruário.
 ## Armazenado não exposto
 
 Mostra os produtos que **têm estoque mas não estão expostos** na loja. Menu
-**Armazenado não exposto**. Quem só tem os perfis do módulo (conferente,
+**Armazenado não exposto**, com as abas **Painel**, **Conferência**,
+**Solicitações** e **Produtos**. Quem só tem os perfis do módulo (conferente,
 responsável pela exposição, gestor de filial, consulta) vê apenas esse menu.
 
 ### Como funciona
 
-1. **Importar o estoque** (Configuração › Estoque) — envie a planilha exportada
+1. **Importar o estoque** (Configuração › Estoque e políticas › Estoque) — envie a planilha exportada
    do Winthor (.xlsx ou .csv). Colunas obrigatórias: **filial, sku, quantidade**;
    opcionais: unidade, curva, custo, última entrada, descrição, fornecedor,
    departamento. Aceita os nomes do Winthor
    (CODFILIAL, CODPROD, QTESTGER, CUSTOULT, DTULTENT…). O sistema mostra uma
    prévia com as linhas com erro, que são ignoradas, e só grava quando você
    confirma. O mesmo arquivo não pode ser importado duas vezes.
-2. **Políticas** (Configuração › Políticas) — dizem quais produtos devem estar
+2. **Políticas** (Configuração › Estoque e políticas › Políticas) — dizem quais produtos devem estar
    expostos. Dentro de um grupo todas as condições valem juntas (**E**); entre
    grupos basta um (**OU**). Exemplo: "curva A ou B **e** estoque acima de 10"
    **ou** "valor do estoque a partir de R$ 20.000". O **tamanho** e o **tipo**
@@ -309,7 +340,8 @@ responsável pela exposição, gestor de filial, consulta) vê apenas esse menu.
 3. O sistema cruza os elegíveis com o **Mostruário**: produto com amostra em
    exposição (expedida e não devolvida) já conta como exposto. O resto vai para
    a fila de **Conferência**, ordenada pela prioridade.
-4. **Conferência** — o conferente responde na loja: **Está exposto**, **Não
+4. **Conferência** — uma lista enxuta, um produto por linha, com a bolinha de
+   prioridade (legenda no topo) e quatro botões. O conferente responde na loja: **Está exposto**, **Não
    está exposto**, **Não localizado** ou **Não aplicável** (precisa de
    justificativa e aprovação do gestor de filial). A foto é obrigatória,
    opcional ou dispensada conforme a configuração.
@@ -330,7 +362,7 @@ responsável pela exposição, gestor de filial, consulta) vê apenas esse menu.
 
 ### Estoque do grupo
 
-Aba **Estoque do grupo**. Mostra os produtos que têm estoque em **qualquer
+Aba **Produtos › Estoque do grupo sem exposição**. Mostra os produtos que têm estoque em **qualquer
 filial do grupo** e não estão expostos. Inclui o atacado, que compra com
 incentivo e depois abastece as lojas.
 
@@ -355,16 +387,16 @@ de cada filial.
   médio até expor, índice de validação, divergências, e gráficos por filial,
   curva, prioridade, departamento e fornecedor. Todos os filtros valem para o
   painel inteiro.
-- **Produtos**: lista dos elegíveis com filtros (filial, situação, prioridade,
+- **Produtos › Elegíveis pela política**: lista dos elegíveis com filtros (filial, situação, prioridade,
   curva, departamento, fornecedor, revalidação, sem metragem) e
   exportação Excel/CSV. Clique para ver histórico de conferências, fotos e
   solicitações.
-- **Relatórios**: por filial, departamento, fornecedor e curva; lista de itens;
+- **Relatórios** (menu **Relatórios › Armazenado não exposto**): por filial, departamento, fornecedor e curva; lista de itens;
   solicitações e conferências por período. Todos exportam para Excel e CSV.
 
 ### Prioridade e prazos
 
-Configuração › Prioridade e prazos: pontos por curva, estoque acima de um
+Configuração › Estoque e políticas › Prioridade e prazos: pontos por curva, estoque acima de um
 limite, entrada recente, valor alto e fornecedores estratégicos. A soma define
 a faixa (Crítica, Alta, Média, Baixa) e o prazo da solicitação. A pontuação só
 ordena a fila; quem decide se o produto entra é a política.
