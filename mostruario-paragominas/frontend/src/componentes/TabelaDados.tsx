@@ -5,6 +5,8 @@ import { data, dataHora, moeda, qtd } from "../formato";
 import { useVersao } from "./atualizacao";
 import { Carregando, Vazio } from "./ui";
 
+const LONGOS = /produto|descricao|observacao|justificativa|finalidade/;
+
 export const pct = (v: number | null | undefined) =>
   v == null ? "—" : (Number(v) * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + "%";
 
@@ -132,7 +134,7 @@ export function TabelaDados({
       {d && d.linhas.length === 0 && <Vazio icone={BarChart3} titulo={vazio} texto="Ajuste os filtros." />}
       {d && d.linhas.length > 0 && (
         <div className="tabela-rolagem">
-          <table>
+          <table className="tabela-dados">
             <thead>
               <tr>
                 {d.colunas.map((c) => (
@@ -148,7 +150,7 @@ export function TabelaDados({
                   {d.colunas.map((c) => (
                     <td
                       key={c.campo}
-                      className={NUMERICOS.has(c.tipo) ? "num" : c.tipo === "texto" ? "texto-longo" : ""}
+                      className={NUMERICOS.has(c.tipo) ? "num" : c.tipo === "texto" ? (LONGOS.test(c.campo) ? "texto-quebra largo" : "texto-quebra") : c.tipo === "datahora" ? "texto-quebra" : ""}
                       title={c.tipo === "texto" && l[c.campo] ? String(l[c.campo]) : undefined}
                     >
                       {c.campo === barra && maximo > 0 ? (

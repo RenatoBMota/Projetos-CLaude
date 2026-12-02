@@ -257,7 +257,7 @@ label { display: flex; flex-direction: column; gap: 6px; font-weight: 550; color
 
 .principal { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .topo-celular, .navbar-inferior { display: none; }
-.conteudo { flex: 1; width: 100%; max-width: 1280px; margin: 0 auto; padding: 28px 32px 48px; }
+.conteudo { flex: 1; width: 100%; max-width: none; margin: 0; padding: 28px 32px 48px; }
 
 .faixa-offline {
   background: var(--aviso-fundo); color: var(--aviso); font-size: 13px; font-weight: 550;
@@ -346,7 +346,7 @@ h1 .selo { font-size: 13px; padding: 6px 10px; }
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 /* Colunas do tamanho do conteúdo, sem quebrar linha (a tabela rola na horizontal se precisar) */
 th, td { text-align: left; padding: 11px 12px; border-bottom: 1px solid var(--borda); vertical-align: middle; white-space: nowrap; }
-td.texto-longo { max-width: 320px; overflow: hidden; text-overflow: ellipsis; }
+td.texto-longo { max-width: 420px; overflow: hidden; text-overflow: ellipsis; }
 th {
   font-size: 12px; color: var(--sutil); font-weight: 600; background: var(--superficie-2);
   border-top: 1px solid var(--borda); white-space: nowrap;
@@ -786,3 +786,8 @@ tr.linha-pendente td { background: var(--aviso-fundo); }
 .produto-escolhido { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; background: var(--superficie-2); border-radius: var(--raio-p); padding: 10px 12px; }
 .item-cartao.pendente { border-color: var(--aviso); background: var(--aviso-fundo); }
 @media (max-width: 860px) { .barra .filtro.largo { flex: 1 1 100%; width: 100%; } }
+@media (min-width: 1500px) { td.texto-longo { max-width: 560px; } }
+.tabela-dados th { white-space: normal; }
+.tabela-dados th, .tabela-dados td { padding: 10px 9px; }
+.tabela-dados td.texto-quebra { white-space: normal; max-width: 300px; line-height: 1.35; }
+.tabela-dados td.texto-quebra.largo { min-width: 150px; }
