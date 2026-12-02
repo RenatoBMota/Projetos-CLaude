@@ -27,6 +27,10 @@ ou **Perda**). O estoque do depósito continua no ERP.
   médios, % reaproveitamento/descarte/perda) e relatórios por filial,
   fornecedor, produto, requisitante e motivo; relatório "Reintegrado ao estoque".
   Exportação para Excel e CSV; impressão/PDF.
+- **Armazenado não exposto**: importação do estoque do Winthor (Excel),
+  políticas de elegibilidade com regras E/OU e versões, prioridade por pontos,
+  cruzamento com o Mostruário, conferência física com foto, solicitações de
+  exposição com prazo em dias úteis, painel e relatórios com filtros.
 - **Aplicativo (PWA)**: instalável no celular e no computador, modo escuro,
   menu inferior no celular, aviso de nova versão, funciona com conexão instável.
 - **Painel gerencial**: gráficos de evolução mensal, destino das devoluções,

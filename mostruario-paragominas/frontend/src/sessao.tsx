@@ -51,5 +51,18 @@ export const PERFIS_REQUISITANTE = ["requisitante", "requisitante_geral"];
 
 export const PERFIS_RELATORIOS = ["gestor", "admin", "aprovador_comercial", "aprovador_logistica", "deposito"];
 
+/** Perfis que usam o Mostruário (requisições). Quem só tem perfis do módulo de exposição não vê essas telas. */
+export const PERFIS_MOSTRUARIO = [
+  "requisitante",
+  "requisitante_geral",
+  "aprovador_comercial",
+  "aprovador_logistica",
+  "deposito",
+  "gestor",
+  "admin",
+];
+
+export const PERFIS_EXPOSICAO = ["admin", "gestor", "gestor_filial", "conferente", "responsavel_exposicao", "consulta", "deposito"];
+
 export const temPerfil = (u: Usuario | null, ...perfis: string[]) =>
   !!u && u.perfis.some((p) => perfis.includes(p));

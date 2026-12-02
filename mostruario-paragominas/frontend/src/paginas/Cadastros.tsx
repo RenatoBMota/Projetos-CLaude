@@ -84,6 +84,17 @@ const CADASTROS: Config[] = [
         naTabela: true,
         exibir: (r) => (r.m2_caixa ? `${qtd(r.m2_caixa)} m² · ${r.pecas_caixa ?? "?"} pç` : "—"),
       },
+      { nome: "codigo_fabrica", rotulo: "Código de fábrica", opcional: true },
+      { nome: "departamento", rotulo: "Departamento", opcional: true },
+      { nome: "categoria", rotulo: "Categoria", opcional: true },
+      { nome: "subcategoria", rotulo: "Subcategoria", opcional: true },
+      {
+        nome: "area_exposicao_m2",
+        rotulo: "Área de exposição (m²)",
+        tipo: "numero",
+        opcional: true,
+        dica: "Quanto de parede/painel o produto ocupa exposto. Usado no Armazenado não exposto.",
+      },
     ],
   },
   {

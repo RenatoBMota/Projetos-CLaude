@@ -12,10 +12,11 @@ import { Login } from "./paginas/Login";
 import { NovaRequisicao } from "./paginas/NovaRequisicao";
 import { Requisicoes } from "./paginas/Requisicoes";
 import { TrocarSenha } from "./paginas/TrocarSenha";
-import { PERFIS_RELATORIOS, ProvedorSessao, temPerfil, useSessao } from "./sessao";
+import { PERFIS_EXPOSICAO, PERFIS_MOSTRUARIO, PERFIS_RELATORIOS, ProvedorSessao, temPerfil, useSessao } from "./sessao";
 
 // Telas pesadas (gráficos, cadastros) carregadas só quando abertas
 const Relatorios = lazy(() => import("./paginas/Relatorios").then((m) => ({ default: m.Relatorios })));
+const Exposicao = lazy(() => import("./paginas/exposicao/Exposicao").then((m) => ({ default: m.Exposicao })));
 const Configuracao = lazy(() => import("./paginas/Configuracao").then((m) => ({ default: m.Configuracao })));
 
 function App() {
@@ -28,6 +29,7 @@ function App() {
     );
   if (!usuario) return <Login />;
   if (usuario.trocar_senha) return <TrocarSenha obrigatoria />;
+  const mostruario = temPerfil(usuario, ...PERFIS_MOSTRUARIO);
   return (
     <ProvedorAtualizacao>
       <Suspense fallback={<Carregando />}>
@@ -35,11 +37,16 @@ function App() {
           <Route element={<Layout />}>
             <Route index element={<Inicio />} />
             <Route path="minha-senha" element={<TrocarSenha />} />
-            <Route path="requisicoes" element={<Requisicoes />} />
-            <Route path="requisicoes/nova" element={<NovaRequisicao />} />
-            <Route path="requisicoes/:id" element={<DetalheRequisicao />} />
-            <Route path="requisicoes/:id/editar" element={<NovaRequisicao />} />
-            <Route path="amostras" element={<Amostras />} />
+            {mostruario && (
+              <>
+                <Route path="requisicoes" element={<Requisicoes />} />
+                <Route path="requisicoes/nova" element={<NovaRequisicao />} />
+                <Route path="requisicoes/:id" element={<DetalheRequisicao />} />
+                <Route path="requisicoes/:id/editar" element={<NovaRequisicao />} />
+                <Route path="amostras" element={<Amostras />} />
+              </>
+            )}
+            {temPerfil(usuario, ...PERFIS_EXPOSICAO) && <Route path="exposicao/*" element={<Exposicao />} />}
             {temPerfil(usuario, ...PERFIS_RELATORIOS) && <Route path="relatorios/*" element={<Relatorios />} />}
             {temPerfil(usuario, "admin") && <Route path="configuracao/*" element={<Configuracao />} />}
             <Route path="*" element={<Navigate to="/" replace />} />

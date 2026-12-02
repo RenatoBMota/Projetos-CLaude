@@ -196,7 +196,74 @@ Menu **Configuração**:
 | Depósito | Expedição, devolução, perda e anexos |
 | Gestor | Ver tudo, relatórios e estornos |
 | Administrador | Configuração (cadastros e usuários) |
+| Gestor de filial | Armazenado não exposto: conferir, aprovar "não aplicável", atribuir/prorrogar/cancelar solicitações da sua filial |
+| Conferente | Armazenado não exposto: conferir na loja se o produto está exposto |
+| Responsável pela exposição | Armazenado não exposto: executar as solicitações de exposição (com foto) |
+| Consulta | Armazenado não exposto: só painel, produtos e relatórios |
 
 Um usuário pode ter vários perfis. A **filial de lotação** e a **abrangência**
 definem quais filiais ele vê; deixe ambas em branco para um usuário
 corporativo (vê todas). Para bloquear alguém, edite e desmarque **Ativo**.
+
+---
+
+## Armazenado não exposto
+
+Mostra os produtos que **têm estoque mas não estão expostos** na loja. Menu
+**Armazenado não exposto**. Quem só tem os perfis do módulo (conferente,
+responsável pela exposição, gestor de filial, consulta) vê apenas esse menu.
+
+### Como funciona
+
+1. **Importar o estoque** (Configuração › Estoque) — envie a planilha exportada
+   do Winthor (.xlsx ou .csv). Colunas obrigatórias: **filial, sku, quantidade**;
+   opcionais: unidade, curva, custo, última entrada, descrição, fornecedor,
+   departamento, categoria, código de fábrica. Aceita os nomes do Winthor
+   (CODFILIAL, CODPROD, QTESTGER, CUSTOULT, DTULTENT…). O sistema mostra uma
+   prévia com as linhas com erro, que são ignoradas, e só grava quando você
+   confirma. O mesmo arquivo não pode ser importado duas vezes.
+2. **Políticas** (Configuração › Políticas) — dizem quais produtos devem estar
+   expostos. Dentro de um grupo todas as condições valem juntas (**E**); entre
+   grupos basta um (**OU**). Exemplo: "curva A ou B **e** estoque acima de 10"
+   **ou** "valor do estoque a partir de R$ 20.000". Dá para forçar ou excluir
+   SKUs. Uma política de filial substitui as globais naquela filial. Cada
+   alteração gera uma nova versão (botão **Versões**). Depois de mudar
+   políticas ou parâmetros, use **Reaplicar políticas** (aba Estoque).
+3. O sistema cruza os elegíveis com o **Mostruário**: produto com amostra em
+   exposição (expedida e não devolvida) já conta como exposto. O resto vai para
+   a fila de **Conferência**, ordenada pela prioridade.
+4. **Conferência** — o conferente responde na loja: **Está exposto**, **Não
+   está exposto**, **Não localizado** ou **Não aplicável** (precisa de
+   justificativa e aprovação do gestor de filial). A foto é obrigatória,
+   opcional ou dispensada conforme a configuração. A confirmação de "exposto"
+   vale pelo prazo configurado (padrão 90 dias); depois o produto volta para
+   **Revalidar**.
+5. **Não está exposto** abre uma **solicitação de exposição** (EXP-2026-00001…)
+   com prazo em dias úteis pela prioridade (feriados cadastrados não contam).
+   O responsável **inicia** e **conclui** com foto; o gestor pode atribuir,
+   prorrogar (com justificativa) ou cancelar. Só existe uma solicitação ativa
+   por produto e filial. Não é criada requisição no Mostruário.
+
+### Painel e relatórios
+
+- **Painel**: % exposto (expostos ÷ validados; pendentes de conferência não
+  entram), valor armazenado não exposto, metragem potencial × exposta, tempo
+  médio até expor, índice de validação, divergências, e gráficos por filial,
+  curva, prioridade, categoria e fornecedor. Todos os filtros valem para o
+  painel inteiro.
+- **Produtos**: lista dos elegíveis com filtros (filial, situação, prioridade,
+  curva, departamento, categoria, fornecedor, revalidação, sem metragem) e
+  exportação Excel/CSV. Clique para ver histórico de conferências, fotos e
+  solicitações.
+- **Relatórios**: por filial, categoria, fornecedor e curva; lista de itens;
+  solicitações e conferências por período. Todos exportam para Excel e CSV.
+
+### Prioridade e prazos
+
+Configuração › Prioridade e prazos: pontos por curva, estoque acima de um
+limite, entrada recente, valor alto e fornecedores estratégicos. A soma define
+a faixa (Crítica, Alta, Média, Baixa) e o prazo da solicitação. A pontuação só
+ordena a fila; quem decide se o produto entra é a política.
+
+Cadastre em **Produtos** a **área de exposição (m²)** para os indicadores de
+metragem.

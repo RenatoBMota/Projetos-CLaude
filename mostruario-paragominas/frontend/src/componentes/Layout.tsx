@@ -13,13 +13,14 @@ import {
   Settings,
   Store,
   Sun,
+  Warehouse,
   WifiOff,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useRegisterSW } from "virtual:pwa-register/react";
 import { api } from "../api";
-import { PERFIS_RELATORIOS, PERFIS_REQUISITANTE, temPerfil, useSessao } from "../sessao";
+import { PERFIS_EXPOSICAO, PERFIS_MOSTRUARIO, PERFIS_RELATORIOS, PERFIS_REQUISITANTE, temPerfil, useSessao } from "../sessao";
 import { marcarIcone, notificar, useVersao } from "./atualizacao";
 import { Modal } from "./Modal";
 import { iniciais, useInstalar, useOnline, useTema, useToast } from "./ui";
@@ -29,35 +30,41 @@ interface Resumo {
 }
 
 /**
- * Total de tarefas pendentes do usuário (aprovar, expedir). Recarrega sempre que
+ * Conta as tarefas pendentes de uma fila (Mostruário ou exposição). Recarrega sempre que
  * os dados mudam e avisa quando chega coisa nova.
  */
-function usePendencias() {
+function usePendencias(url: string | null, somar: (r: Resumo) => number, texto: (n: number) => string, destino: string) {
   const [n, setN] = useState(0);
   const anterior = useRef<number | null>(null);
   const versao = useVersao();
   const toast = useToast();
   const navegar = useNavigate();
   useEffect(() => {
-    api<Resumo>("/api/solicitacoes/resumo")
+    if (!url) return;
+    api<Resumo>(url)
       .then((r) => {
-        const total = (r.filas.comercial ?? 0) + (r.filas.logistica ?? 0) + (r.filas.expedicao ?? 0);
+        const total = somar(r);
         const novas = anterior.current === null ? 0 : total - anterior.current;
         anterior.current = total;
         setN(total);
         if (novas > 0) {
-          const texto = novas === 1 ? "Chegou 1 nova requisição para você." : `Chegaram ${novas} novas requisições para você.`;
-          toast({ tipo: "info", texto, acao: { rotulo: "Ver", executar: () => navegar("/") } });
-          if (document.visibilityState !== "visible") notificar("Mostruário — nova pendência", `${texto} Total esperando: ${total}.`);
+          const t = texto(novas);
+          toast({ tipo: "info", texto: t, acao: { rotulo: "Ver", executar: () => navegar(destino) } });
+          if (document.visibilityState !== "visible") notificar("Mostruário — nova pendência", `${t} Total esperando: ${total}.`);
         }
       })
       .catch(() => {});
-  }, [versao]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [url, versao]); // eslint-disable-line react-hooks/exhaustive-deps
+  return n;
+}
+
+const soma = (r: Resumo, ...filas: string[]) => filas.reduce((t, f) => t + (r.filas[f] ?? 0), 0);
+
+function useContadorTitulo(n: number) {
   useEffect(() => {
     document.title = n > 0 ? `(${n}) Mostruário Paragominas` : "Mostruário Paragominas";
     marcarIcone(n);
   }, [n]);
-  return n;
 }
 
 /** Botão para permitir avisos do sistema (aparece só enquanto o usuário não decidiu). */
@@ -74,7 +81,21 @@ export function Layout() {
   const instalar = useInstalar();
   const online = useOnline();
   const toast = useToast();
-  const pendencias = usePendencias();
+  const mostruario = temPerfil(usuario, ...PERFIS_MOSTRUARIO);
+  const exposicao = temPerfil(usuario, ...PERFIS_EXPOSICAO);
+  const pendencias = usePendencias(
+    mostruario ? "/api/solicitacoes/resumo" : null,
+    (r) => soma(r, "comercial", "logistica", "expedicao"),
+    (n) => (n === 1 ? "Chegou 1 nova requisição para você." : `Chegaram ${n} novas requisições para você.`),
+    "/",
+  );
+  const pendExposicao = usePendencias(
+    exposicao ? "/api/exposicao/resumo" : null,
+    (r) => soma(r, "conferir", "aprovar", "executar"),
+    (n) => (n === 1 ? "1 novo item do Armazenado não exposto para você." : `${n} novos itens do Armazenado não exposto para você.`),
+    "/exposicao/conferencia",
+  );
+  useContadorTitulo(pendencias + pendExposicao);
   const avisos = useAvisos();
   const [mais, setMais] = useState(false);
   const [dicaIos, setDicaIos] = useState(false);
@@ -113,13 +134,23 @@ export function Layout() {
           <NavLink to="/" end>
             <Home size={18} /> Início
           </NavLink>
-          <NavLink to="/requisicoes">
-            <ClipboardList size={18} /> Requisições
-            {pendencias > 0 && <span className="contador">{pendencias}</span>}
-          </NavLink>
-          <NavLink to="/amostras">
-            <Store size={18} /> Em exposição
-          </NavLink>
+          {mostruario && (
+            <>
+              <NavLink to="/requisicoes">
+                <ClipboardList size={18} /> Requisições
+                {pendencias > 0 && <span className="contador">{pendencias}</span>}
+              </NavLink>
+              <NavLink to="/amostras">
+                <Store size={18} /> Em exposição
+              </NavLink>
+            </>
+          )}
+          {exposicao && (
+            <NavLink to="/exposicao">
+              <Warehouse size={18} /> Armazenado não exposto
+              {pendExposicao > 0 && <span className="contador">{pendExposicao}</span>}
+            </NavLink>
+          )}
           {(relatorios || admin) && <span className="grupo">Gestão</span>}
           {relatorios && (
             <NavLink to="/relatorios">
@@ -185,10 +216,12 @@ export function Layout() {
         <NavLink to="/" end>
           <Home size={22} /> Início
         </NavLink>
-        <NavLink to="/requisicoes" end>
-          <ClipboardList size={22} /> Requisições
-          {pendencias > 0 && <span className="contador">{pendencias}</span>}
-        </NavLink>
+        {mostruario && (
+          <NavLink to="/requisicoes" end>
+            <ClipboardList size={22} /> Requisições
+            {pendencias > 0 && <span className="contador">{pendencias}</span>}
+          </NavLink>
+        )}
         {requisitante && (
           <NavLink to="/requisicoes/nova" className="novo" aria-label="Nova requisição">
             <span className="bola-nova">
@@ -197,9 +230,17 @@ export function Layout() {
             Nova
           </NavLink>
         )}
-        <NavLink to="/amostras">
-          <Store size={22} /> Exposição
-        </NavLink>
+        {mostruario && (
+          <NavLink to="/amostras">
+            <Store size={22} /> Exposição
+          </NavLink>
+        )}
+        {exposicao && !(mostruario && requisitante) && (
+          <NavLink to="/exposicao">
+            <Warehouse size={22} /> Armazenado
+            {pendExposicao > 0 && <span className="contador">{pendExposicao}</span>}
+          </NavLink>
+        )}
         <button onClick={() => setMais(true)}>
           <IconeMenu size={22} /> Mais
         </button>
@@ -208,6 +249,12 @@ export function Layout() {
       {mais && (
         <Modal titulo={usuario?.nome ?? "Menu"} aoFechar={() => setMais(false)}>
           <div className="folha-mais">
+            {exposicao && (
+              <NavLink to="/exposicao">
+                <Warehouse size={20} /> Armazenado não exposto
+                {pendExposicao > 0 && <span className="contador">{pendExposicao}</span>}
+              </NavLink>
+            )}
             {relatorios && (
               <NavLink to="/relatorios">
                 <BarChart3 size={20} /> Relatórios

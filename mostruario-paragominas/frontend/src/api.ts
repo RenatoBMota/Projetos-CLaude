@@ -5,7 +5,11 @@ export type Perfil =
   | "aprovador_logistica"
   | "deposito"
   | "gestor"
-  | "admin";
+  | "admin"
+  | "gestor_filial"
+  | "conferente"
+  | "responsavel_exposicao"
+  | "consulta";
 
 export interface Usuario {
   id: number;
@@ -38,6 +42,18 @@ export const PERFIS: { valor: Perfil; rotulo: string; descricao: string }[] = [
   { valor: "deposito", rotulo: "Depósito", descricao: "Registra expedição, devolução e perda" },
   { valor: "gestor", rotulo: "Gestor", descricao: "Consulta tudo, relatórios e estornos" },
   { valor: "admin", rotulo: "Administrador", descricao: "Configurações, cadastros e usuários" },
+  {
+    valor: "gestor_filial",
+    rotulo: "Gestor de filial",
+    descricao: "Armazenado não exposto: confere, aprova “não aplicável” e cobra as solicitações da sua filial",
+  },
+  { valor: "conferente", rotulo: "Conferente", descricao: "Armazenado não exposto: confere na loja se o produto está exposto" },
+  {
+    valor: "responsavel_exposicao",
+    rotulo: "Responsável pela exposição",
+    descricao: "Armazenado não exposto: executa as solicitações de exposição com foto",
+  },
+  { valor: "consulta", rotulo: "Consulta", descricao: "Armazenado não exposto: só visualiza painel e relatórios" },
 ];
 
 const CHAVE_TOKEN = "mostruario.token";

@@ -232,3 +232,70 @@ export function GraficoRanking({
     </div>
   );
 }
+
+// ---------------------------------------------------------------------------
+// Armazenado não exposto
+// ---------------------------------------------------------------------------
+
+export type GrupoSituacao = {
+  grupo: string;
+  expostos: number;
+  nao_expostos: number;
+  pendentes: number;
+  outros: number;
+  m2_potencial: number;
+  m2_exposto: number;
+};
+
+/** Produtos elegíveis por grupo, empilhados por situação (contagem). */
+export function GraficoSituacao({ dados, rotulo = (g: string) => g }: { dados: GrupoSituacao[]; rotulo?: (g: string) => string }) {
+  const c = useCores();
+  const linhas = dados.map((d) => ({
+    grupo: rotulo(d.grupo),
+    Expostos: Number(d.expostos),
+    "Não expostos": Number(d.nao_expostos),
+    Pendentes: Number(d.pendentes),
+    Outros: Number(d.outros),
+  }));
+  const curto = (s: string) => (s.length > 18 ? s.slice(0, 17) + "…" : s);
+  return (
+    <div className="grafico" style={{ height: Math.max(170, 80 + linhas.length * 40) }}>
+      <ResponsiveContainer>
+        <BarChart data={linhas} layout="vertical" barCategoryGap="28%" margin={{ top: 4, right: 12, left: 4, bottom: 0 }}>
+          <CartesianGrid horizontal={false} stroke={c.grade} />
+          <XAxis type="number" allowDecimals={false} {...eixo} />
+          <YAxis type="category" dataKey="grupo" width={120} tickFormatter={curto} interval={0} {...eixo} tick={{ fontSize: 12 }} />
+          <Tooltip cursor={{ fill: c["superficie-3"], opacity: 0.6 }} content={<Dica formato={(v) => String(v)} />} />
+          <Legend iconType="square" iconSize={10} wrapperStyle={{ fontSize: 12.5 }} />
+          <Bar dataKey="Expostos" stackId="s" fill={c["serie-3"]} stroke={c.superficie} strokeWidth={2} />
+          <Bar dataKey="Não expostos" stackId="s" fill={c["serie-2"]} stroke={c.superficie} strokeWidth={2} />
+          <Bar dataKey="Pendentes" stackId="s" fill={c["serie-1"]} stroke={c.superficie} strokeWidth={2} />
+          <Bar dataKey="Outros" stackId="s" fill={c.sutil} fillOpacity={0.45} stroke={c.superficie} strokeWidth={2} radius={[0, 4, 4, 0]} />
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+/** Metragem potencial x metragem exposta por grupo (barras agrupadas, m²). */
+export function GraficoMetragem({ dados }: { dados: GrupoSituacao[] }) {
+  const c = useCores();
+  const linhas = dados.map((d) => ({ grupo: d.grupo, Potencial: Number(d.m2_potencial), Exposta: Number(d.m2_exposto) }));
+  const m2 = (v: number) => `${qtd(v)} m²`;
+  const curto = (s: string) => (s.length > 18 ? s.slice(0, 17) + "…" : s);
+  return (
+    <div className="grafico" style={{ height: Math.max(170, 80 + linhas.length * 46) }}>
+      <ResponsiveContainer>
+        <BarChart data={linhas} layout="vertical" barGap={2} barCategoryGap="26%" margin={{ top: 4, right: 12, left: 4, bottom: 0 }}>
+          <CartesianGrid horizontal={false} stroke={c.grade} />
+          <XAxis type="number" tickFormatter={(v) => qtd(v)} {...eixo} />
+          <YAxis type="category" dataKey="grupo" width={120} tickFormatter={curto} interval={0} {...eixo} tick={{ fontSize: 12 }} />
+          <Tooltip cursor={{ fill: c["superficie-3"], opacity: 0.6 }} content={<Dica formato={m2} />} />
+          <Legend iconType="square" iconSize={10} wrapperStyle={{ fontSize: 12.5 }} />
+          <Bar dataKey="Potencial" name="m² potencial" fill={c["serie-1"]} radius={[0, 4, 4, 0]} maxBarSize={16} />
+          <Bar dataKey="Exposta" name="m² exposto" fill={c["serie-3"]} radius={[0, 4, 4, 0]} maxBarSize={16} />
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
