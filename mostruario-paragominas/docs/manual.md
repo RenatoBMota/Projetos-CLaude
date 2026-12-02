@@ -163,6 +163,10 @@ por período, filial e fornecedor.
 | Requisições | Cada requisição, com valores e dias até expedir |
 | Aprovações pendentes | O que está esperando aprovação e há quantos dias |
 
+As telas ocupam toda a largura do monitor. Nas tabelas, os textos longos
+(produto, observação) quebram em linhas para evitar a rolagem lateral; só em
+telas pequenas, com muitas colunas, a tabela ainda rola para o lado.
+
 Cada tabela tem **Excel**, **CSV** e **Imprimir / PDF** (na janela de
 impressão, escolha "Salvar como PDF").
 
@@ -242,7 +246,14 @@ se sobrepõem, o sistema avisa.
    produto já tem um lançamento, o local passa a ser obrigatório.
 4. Para corrigir ou excluir um lançamento, use o lápis ao lado dele.
 
-A tabela **Sistema x contado** mostra a diferença de cada produto. Os filtros
+Um produto que estava **zerado no Mostruário** também pode ser contado: basta
+buscá-lo e lançar. Ele entra como sobra e passa a fazer parte do Mostruário no
+fechamento. A busca só traz produtos cadastrados que estão dentro do escopo do
+inventário. Uma peça fora do escopo (ex.: um 46X46 num inventário de 60X60)
+fica para outro inventário ou para a conferência do Armazenado não exposto.
+
+A tabela **Sistema x contado** mostra a diferença de cada produto. No celular
+ela aparece em cartões, e o campo **Lançar contagem** fica no topo. Os filtros
 são: todos, com diferença, não contados e local pendente.
 
 ### Fechar
@@ -314,7 +325,8 @@ responsável pela exposição, gestor de filial, consulta) vê apenas esse menu.
    O responsável **inicia** e **conclui** com foto, informando também o
    requisitante e a quantidade, e o produto entra no Mostruário; o gestor pode atribuir,
    prorrogar (com justificativa) ou cancelar. Só existe uma solicitação ativa
-   por produto e filial. Não é criada requisição no Mostruário.
+   por produto e filial. Abrir a solicitação não cria requisição no
+   Mostruário: a requisição só é criada ao concluir, com a peça já exposta.
 
 ### Estoque do grupo
 
