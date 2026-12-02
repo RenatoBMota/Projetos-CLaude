@@ -99,6 +99,24 @@ export function GraficoMensal({ dados }: { dados: Mes[] }) {
     Expedido: Number(m.expedido),
     Retornado: Number(m.estoque) + Number(m.descarte) + Number(m.perda),
   }));
+  // Um mês só: um gráfico de uma barra não diz nada; mostra os números.
+  const comMovimento = linhas.filter((l) => l.Expedido || l.Retornado);
+  if (comMovimento.length < 2)
+    return comMovimento.length === 0 ? (
+      <p className="sutil grafico-vazio">Sem movimentação no período.</p>
+    ) : (
+      <div className="grafico-numeros">
+        <div>
+          <small>Expedido em {rotuloMes(comMovimento[0].mes)}</small>
+          <b>{moeda(comMovimento[0].Expedido)}</b>
+        </div>
+        <div>
+          <small>Retornado (estoque + descarte + perda)</small>
+          <b>{moeda(comMovimento[0].Retornado)}</b>
+        </div>
+        <p className="sutil">Único mês com movimento no período — o gráfico de evolução aparece a partir do segundo.</p>
+      </div>
+    );
   return (
     <div className="grafico">
       <ResponsiveContainer>

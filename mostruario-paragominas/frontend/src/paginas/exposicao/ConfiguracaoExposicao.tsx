@@ -1,3 +1,4 @@
+import { SeletorArquivo } from "../../componentes/SeletorArquivo";
 import { CalendarDays, Download, FileUp, History, ListFilter, Pencil, Plus, RefreshCw, Save, SlidersHorizontal, Trash2, Upload, X } from "lucide-react";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { api, baixar, enviar, Pagina } from "../../api";
@@ -127,12 +128,13 @@ function Estoque() {
         <div className="filtros" style={{ marginBottom: 0 }}>
           <label>
             Arquivo
-            <input
+            <SeletorArquivo
               key={chave}
-              type="file"
               accept=".xlsx,.csv"
-              onChange={(e) => {
-                setArquivo(e.target.files?.[0] ?? null);
+              arquivos={arquivo ? [arquivo] : []}
+              dica="Planilha .xlsx ou .csv — ou arraste e solte aqui"
+              aoEscolher={(l) => {
+                setArquivo(l[0] ?? null);
                 setPrevia(null);
               }}
             />

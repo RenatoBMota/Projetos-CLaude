@@ -107,7 +107,7 @@ export function Indicador({
         {Icone && <Icone size={16} />}
         {rotulo}
       </span>
-      <b>{valor}</b>
+      {valor == null || valor === "—" ? <b className="sem-dado">Sem dados ainda</b> : <b>{valor}</b>}
       {detalhe && <small>{detalhe}</small>}
     </>
   );

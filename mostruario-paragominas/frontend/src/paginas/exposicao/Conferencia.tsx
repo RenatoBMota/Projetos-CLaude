@@ -1,7 +1,7 @@
+import { SeletorArquivo } from "../../componentes/SeletorArquivo";
 import { useSearchParams } from "react-router-dom";
 import {
   Ban,
-  Camera,
   Check,
   CheckCircle2,
   HelpCircle,
@@ -408,21 +408,7 @@ function ModalConferir({
         {pedeFoto && (
           <label>
             Foto{fotoObrigatoria ? " *" : " (opcional)"}
-            <span className="campo-foto">
-              <Camera size={16} />
-              <input
-                type="file"
-                accept="image/*,application/pdf"
-                capture="environment"
-                multiple
-                onChange={(e) => setFotos(Array.from(e.target.files ?? []))}
-              />
-            </span>
-            {fotos.length > 0 && (
-              <small className="sutil">
-                {fotos.length} arquivo(s) selecionado(s)
-              </small>
-            )}
+            <SeletorArquivo foto multiple accept="image/*,application/pdf" arquivos={fotos} aoEscolher={setFotos} />
           </label>
         )}
         {erro && <div className="erro">{erro}</div>}

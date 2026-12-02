@@ -1,8 +1,8 @@
+import { SeletorArquivo } from "../../componentes/SeletorArquivo";
 import { useSearchParams } from "react-router-dom";
 import {
   Ban,
   CalendarPlus,
-  Camera,
   CheckCircle2,
   Clock,
   Flag,
@@ -469,10 +469,7 @@ function Concluir({ s, aoVoltar, aoConcluir }: PropsAcao) {
       {modo !== "dispensada" && (
         <label>
           Foto da exposição{modo === "obrigatoria" ? " *" : " (opcional)"}
-          <span className="campo-foto">
-            <Camera size={16} />
-            <input type="file" accept="image/*,application/pdf" capture="environment" multiple onChange={(e) => setFotos(Array.from(e.target.files ?? []))} />
-          </span>
+          <SeletorArquivo foto multiple accept="image/*,application/pdf" arquivos={fotos} aoEscolher={setFotos} />
         </label>
       )}
     </Bloco>

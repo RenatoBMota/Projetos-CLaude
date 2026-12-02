@@ -1,9 +1,8 @@
+import { SeletorArquivo } from "../componentes/SeletorArquivo";
 import {
-  ChangeEvent,
   FormEvent,
   useCallback,
   useEffect,
-  useRef,
   useState,
 } from "react";
 import { Download, FileUp, Pencil, Plus, Search } from "lucide-react";
@@ -534,7 +533,6 @@ interface ResultadoImportacao {
 }
 
 function ImportarProdutos({ aoFechar }: { aoFechar: () => void }) {
-  const entrada = useRef<HTMLInputElement>(null);
   const [arquivo, setArquivo] = useState<File | null>(null);
   const [resultado, setResultado] = useState<ResultadoImportacao | null>(null);
   const [erro, setErro] = useState("");
@@ -580,12 +578,12 @@ function ImportarProdutos({ aoFechar }: { aoFechar: () => void }) {
         >
           <Download size={14} /> Baixar planilha modelo
         </button>
-        <input
-          ref={entrada}
-          type="file"
+        <SeletorArquivo
           accept=".xlsx,.csv"
-          onChange={(e: ChangeEvent<HTMLInputElement>) => {
-            setArquivo(e.target.files?.[0] ?? null);
+          arquivos={arquivo ? [arquivo] : []}
+          dica="Planilha .xlsx ou .csv — ou arraste e solte aqui"
+          aoEscolher={(l) => {
+            setArquivo(l[0] ?? null);
             setResultado(null);
           }}
         />

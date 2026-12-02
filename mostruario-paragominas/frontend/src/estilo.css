@@ -717,8 +717,6 @@ a.botao.icone:hover { background: var(--superficie-3); color: var(--texto); }
 .resposta.ruim:hover:not(:disabled), .resposta.ruim.escolhida { background: var(--erro-fundo); border-color: var(--erro); }
 .resposta.aviso:hover:not(:disabled), .resposta.aviso.escolhida { background: var(--aviso-fundo); border-color: var(--aviso); }
 .resposta.escolhida { box-shadow: 0 0 0 2px currentColor inset; font-weight: 650; }
-.campo-foto { display: flex; align-items: center; gap: 8px; border: 1px dashed var(--borda-forte); border-radius: var(--raio-p); padding: 8px 10px; background: var(--superficie-2); color: var(--sutil); }
-.campo-foto input { border: 0; padding: 0; background: transparent; min-height: 0; }
 
 /* Fotos / evidências */
 .fotos { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
@@ -885,3 +883,24 @@ a.link-produto:hover { color: var(--primaria-texto); }
   table.tabela-ficha td small { font-weight: 450; }
   table.tabela-ficha td:has(> .selo)::before, table.tabela-ficha td[data-r=""]::before { content: none; }
 }
+
+/* Seletor de arquivo (arrastar e soltar) */
+.seletor-arquivo {
+  display: flex; align-items: center; gap: 12px; padding: 12px 14px; cursor: pointer; min-width: 0;
+  border: 1.5px dashed var(--borda-forte); border-radius: var(--raio-p); background: var(--superficie-2); color: var(--sutil);
+  transition: border-color 0.15s, background 0.15s; font-weight: 450;
+}
+.seletor-arquivo:hover, .seletor-arquivo:focus-visible, .seletor-arquivo.arrastando { border-color: var(--primaria); background: var(--primaria-suave); color: var(--primaria-texto); outline: none; }
+.seletor-arquivo.com-arquivo { border-style: solid; color: var(--texto-2); }
+.seletor-arquivo svg { flex: none; }
+.seletor-arquivo .nomes { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.seletor-arquivo .nomes b { color: var(--texto); font-weight: 550; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.seletor-arquivo .nomes small { font-size: 12px; color: var(--sutil); }
+.anexar .seletor-arquivo { flex: 1 1 260px; }
+.grafico-numeros { display: flex; flex-wrap: wrap; gap: 14px 40px; padding: 18px 4px 6px; }
+.grafico-numeros > div { display: flex; flex-direction: column; gap: 2px; }
+.grafico-numeros small { color: var(--sutil); font-size: 12.5px; }
+.grafico-numeros b { font-size: 26px; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.grafico-numeros p { flex: 1 1 100%; margin: 0; font-size: 12.5px; }
+.grafico-vazio { padding: 24px 4px; margin: 0; }
+.indicador b.sem-dado { font-size: 17px; font-weight: 550; color: var(--sutil); padding: 6px 0 3px; }

@@ -1,3 +1,4 @@
+import { SeletorArquivo } from "../componentes/SeletorArquivo";
 import {
   Ban,
   Check,
@@ -1156,11 +1157,12 @@ function Anexos({
         </ul>
       )}
       <form className="anexar sem-impressao" onSubmit={enviarArquivo}>
-        <input
+        <SeletorArquivo
           key={chaveInput}
-          type="file"
           accept="image/jpeg,image/png,image/webp,image/heic,application/pdf"
-          onChange={(e) => setArquivo(e.target.files?.[0] ?? null)}
+          arquivos={arquivo ? [arquivo] : []}
+          dica="Foto ou PDF — ou arraste e solte aqui"
+          aoEscolher={(l) => setArquivo(l[0] ?? null)}
         />
         <input
           placeholder="Descrição (ex.: comprovante de coleta)"
