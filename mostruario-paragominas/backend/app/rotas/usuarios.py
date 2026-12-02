@@ -11,7 +11,9 @@ from ..seguranca import SQL_USUARIO, buscar_usuario, exigir_perfil, hash_senha
 router = APIRouter(prefix="/api/usuarios", tags=["usuarios"])
 
 Perfil = Literal["requisitante", "requisitante_geral", "aprovador_comercial", "aprovador_logistica",
-                 "deposito", "gestor", "admin"]
+                 "deposito", "gestor", "admin",
+                 # Armazenado não exposto
+                 "gestor_filial", "conferente", "responsavel_exposicao", "consulta"]
 
 somente_admin = exigir_perfil("admin")
 

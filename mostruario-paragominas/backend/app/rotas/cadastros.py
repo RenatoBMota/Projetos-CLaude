@@ -53,6 +53,12 @@ class ProdutoIn(BaseModel):
     peca_largura_cm: Decimal | None = Field(default=None, gt=0)
     peca_comprimento_cm: Decimal | None = Field(default=None, gt=0)
     m2_caixa: Decimal | None = Field(default=None, gt=0)
+    # Armazenado não exposto: classificação e área necessária para expor
+    codigo_fabrica: str | None = None
+    departamento: str | None = None
+    categoria: str | None = None
+    subcategoria: str | None = None
+    area_exposicao_m2: Decimal | None = Field(default=None, gt=0)
     ativo: bool = True
 
 
@@ -74,7 +80,7 @@ class Entidade:
 ENTIDADES = {
     "filiais": Entidade("filiais", FilialIn, ("codigo", "nome"), ("nome",)),
     "fornecedores": Entidade("fornecedores", FornecedorIn, ("codigo", "razao_social"), ("razao_social",)),
-    "produtos": Entidade("produtos", ProdutoIn, ("sku", "descricao", "marca"), ("descricao",)),
+    "produtos": Entidade("produtos", ProdutoIn, ("sku", "descricao", "marca", "codigo_fabrica"), ("descricao",)),
     "motivos": Entidade("motivos", MotivoIn, ("descricao",), ("tipo", "descricao")),
 }
 
@@ -101,7 +107,8 @@ def _buscar(conn: Connection, ent: Entidade, registro_id: int) -> dict | None:
 # ---------------------------------------------------------------------------
 
 COLUNAS_MODELO = ["sku", "descricao", "marca", "linha", "formato", "unidade",
-                  "fornecedor_codigo", "fornecedor_nome", "custo"]
+                  "fornecedor_codigo", "fornecedor_nome", "custo", "departamento", "categoria", "subcategoria",
+                  "codigo_fabrica", "area_exposicao_m2"]
 
 APELIDOS = {
     "codigo": "sku", "cod_produto": "sku", "codigo_produto": "sku",
@@ -110,6 +117,8 @@ APELIDOS = {
     "cod_fornecedor": "fornecedor_codigo", "codigo_fornecedor": "fornecedor_codigo",
     "fornecedor": "fornecedor_nome", "razao_social": "fornecedor_nome",
     "custo_referencia": "custo", "custo_medio": "custo", "custo_unitario": "custo",
+    "area_exposicao": "area_exposicao_m2", "metragem_exposicao": "area_exposicao_m2", "m2_exposicao": "area_exposicao_m2",
+    "depto": "departamento", "secao": "categoria", "codfab": "codigo_fabrica", "cod_fabrica": "codigo_fabrica",
 }
 
 
@@ -141,9 +150,9 @@ def _custo(valor) -> Decimal:
     return custo
 
 
-def _ler_planilha(arquivo: UploadFile) -> list[dict]:
-    conteudo = arquivo.file.read()
-    nome = (arquivo.filename or "").lower()
+def _ler_planilha_bruta(conteudo: bytes, nome: str) -> list:
+    """Linhas da planilha (.xlsx ou .csv) como listas de valores, cabeçalho incluído."""
+    nome = nome.lower()
     if nome.endswith(".xlsx"):
         planilha = load_workbook(io.BytesIO(conteudo), read_only=True, data_only=True).active
         linhas = list(planilha.iter_rows(values_only=True))
@@ -155,6 +164,11 @@ def _ler_planilha(arquivo: UploadFile) -> list[dict]:
         raise HTTPException(400, "Envie um arquivo .xlsx ou .csv")
     if not linhas:
         raise HTTPException(400, "Planilha vazia")
+    return linhas
+
+
+def _ler_planilha(arquivo: UploadFile) -> list[dict]:
+    linhas = _ler_planilha_bruta(arquivo.file.read(), arquivo.filename or "")
     cabecalho = [_normalizar_coluna(c) for c in linhas[0]]
     faltando = {"sku", "descricao"} - set(cabecalho)
     if faltando:
@@ -169,7 +183,8 @@ def modelo_importacao(_: dict = Depends(usuario_atual)):
     ws.title = "Produtos"
     ws.append(COLUNAS_MODELO)
     ws.append(["PORC-6060-01", "Porcelanato Acetinado 60x60 Cinza", "Marca X", "Linha Y",
-               "60x60", "M2", "F001", "Cerâmica Exemplo Ltda", "45,90"])
+               "60x60", "M2", "F001", "Cerâmica Exemplo Ltda", "45,90", "Revestimentos", "Porcelanatos",
+               "Acetinados", "REF-123", "1,20"])
     saida = io.BytesIO()
     wb.save(saida)
     saida.seek(0)
@@ -199,11 +214,17 @@ def importar_produtos(arquivo: UploadFile, admin: dict = Depends(somente_admin),
         except (InvalidOperation, ValueError):
             erros.append({"linha": n, "mensagem": f"Custo inválido: {linha.get('custo')}"})
             continue
+        try:
+            area = _custo(linha.get("area_exposicao_m2")) or None
+        except (InvalidOperation, ValueError):
+            erros.append({"linha": n, "mensagem": f"Área de exposição inválida: {linha.get('area_exposicao_m2')}"})
+            continue
         validas.append((n, {
             "sku": sku, "descricao": descricao,
             "marca": _texto(linha.get("marca")), "linha": _texto(linha.get("linha")),
             "formato": _texto(linha.get("formato")), "unidade": _texto(linha.get("unidade")) or "PC",
-            "custo_referencia": custo,
+            "custo_referencia": custo, "area_exposicao_m2": area,
+            **{c: _texto(linha.get(c)) for c in ("departamento", "categoria", "subcategoria", "codigo_fabrica")},
             **dict(zip(("peca_largura_cm", "peca_comprimento_cm", "m2_caixa"), medidas.extrair(descricao))),
             "fornecedor_codigo": _texto(linha.get("fornecedor_codigo")),
             "fornecedor_nome": _texto(linha.get("fornecedor_nome")),
@@ -231,9 +252,11 @@ def importar_produtos(arquivo: UploadFile, admin: dict = Depends(somente_admin),
     for _, p in validas:
         r = conn.execute(
             """INSERT INTO produtos (sku, descricao, marca, linha, formato, unidade, fornecedor_id, custo_referencia,
-                                     peca_largura_cm, peca_comprimento_cm, m2_caixa)
+                                     peca_largura_cm, peca_comprimento_cm, m2_caixa, departamento, categoria,
+                                     subcategoria, codigo_fabrica, area_exposicao_m2)
                VALUES (%(sku)s, %(descricao)s, %(marca)s, %(linha)s, %(formato)s, %(unidade)s, %(fornecedor_id)s,
-                       %(custo_referencia)s, %(peca_largura_cm)s, %(peca_comprimento_cm)s, %(m2_caixa)s)
+                       %(custo_referencia)s, %(peca_largura_cm)s, %(peca_comprimento_cm)s, %(m2_caixa)s,
+                       %(departamento)s, %(categoria)s, %(subcategoria)s, %(codigo_fabrica)s, %(area_exposicao_m2)s)
                ON CONFLICT (sku) DO UPDATE SET
                  descricao = EXCLUDED.descricao, marca = EXCLUDED.marca, linha = EXCLUDED.linha,
                  formato = EXCLUDED.formato, unidade = EXCLUDED.unidade,
@@ -241,7 +264,12 @@ def importar_produtos(arquivo: UploadFile, admin: dict = Depends(somente_admin),
                  custo_referencia = EXCLUDED.custo_referencia,
                  peca_largura_cm = COALESCE(EXCLUDED.peca_largura_cm, produtos.peca_largura_cm),
                  peca_comprimento_cm = COALESCE(EXCLUDED.peca_comprimento_cm, produtos.peca_comprimento_cm),
-                 m2_caixa = COALESCE(EXCLUDED.m2_caixa, produtos.m2_caixa)
+                 m2_caixa = COALESCE(EXCLUDED.m2_caixa, produtos.m2_caixa),
+                 departamento = COALESCE(EXCLUDED.departamento, produtos.departamento),
+                 categoria = COALESCE(EXCLUDED.categoria, produtos.categoria),
+                 subcategoria = COALESCE(EXCLUDED.subcategoria, produtos.subcategoria),
+                 codigo_fabrica = COALESCE(EXCLUDED.codigo_fabrica, produtos.codigo_fabrica),
+                 area_exposicao_m2 = COALESCE(EXCLUDED.area_exposicao_m2, produtos.area_exposicao_m2)
                RETURNING (xmax = 0) AS inserido""",
             {**p, "fornecedor_id": fornecedores.get(p["fornecedor_codigo"])},
         ).fetchone()
