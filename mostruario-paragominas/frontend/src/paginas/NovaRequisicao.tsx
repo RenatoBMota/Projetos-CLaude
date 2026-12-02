@@ -1,6 +1,6 @@
 import { CheckCircle2, Minus, PackagePlus, Plus, Save, Search, Send, Trash2, UserRound } from "lucide-react";
 import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api, enviar, Pagina } from "../api";
 import { Cabecalho, Vazio, useToast } from "../componentes/ui";
 import { moeda, qtd, useFiliais } from "../formato";
@@ -122,6 +122,24 @@ export function NovaRequisicao() {
       );
     });
   }, [id]);
+
+  // "Pedir amostra" a partir da ficha do produto ou do Estoque do grupo: já entra com o produto
+  const [params] = useSearchParams();
+  const produtoInicial = params.get("produto");
+  useEffect(() => {
+    if (id || !produtoInicial) return;
+    api<{ produto: Produto & { fornecedor: string | null; ativo: boolean } }>(`/api/produtos/${produtoInicial}/ficha`)
+      .then(({ produto: p }) => {
+        if (!p.ativo) return;
+        setLinhas((ls) => (ls.some((l) => l.produto.id === p.id) ? ls : [...ls, { produto: { ...p, fornecedor_nome: p.fornecedor }, quantidade: "1" }]));
+        setTimeout(() => {
+          const alvo = document.querySelector<HTMLInputElement>(".item-req .passo-qtd input");
+          alvo?.focus();
+          alvo?.select();
+        }, 0);
+      })
+      .catch(() => {});
+  }, [id, produtoInicial]);
 
   // Uma filial só: já vem escolhida
   useEffect(() => {

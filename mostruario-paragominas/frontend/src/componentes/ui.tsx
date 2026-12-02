@@ -302,3 +302,12 @@ export function useOnline() {
   }, []);
   return online;
 }
+
+/** Nome do produto que abre a ficha (onde está exposto, estoque no grupo, requisições). */
+export function LinkProduto({ id, children }: { id: number; children: ReactNode }) {
+  return (
+    <Link to={`/produtos/${id}`} className="link-produto" onClick={(e) => e.stopPropagation()} title="Abrir ficha do produto">
+      {children}
+    </Link>
+  );
+}

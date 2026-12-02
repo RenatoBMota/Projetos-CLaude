@@ -2,7 +2,7 @@ import { Boxes, Download } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api, baixar } from "../../api";
 import { useVersao } from "../../componentes/atualizacao";
-import { Carregando, Vazio } from "../../componentes/ui";
+import { Carregando, LinkProduto, Vazio } from "../../componentes/ui";
 import { data, moeda, qtd, useFiliais } from "../../formato";
 import {
   BarraFiltros,
@@ -211,7 +211,9 @@ export function Grupo() {
             {dados.itens.map((i) => (
               <div key={i.produto_id} className="item-cartao">
                 <div style={{ fontWeight: 600 }}>
-                  {i.sku} · {i.descricao}
+                  <LinkProduto id={i.produto_id}>
+                    {i.sku} · {i.descricao}
+                  </LinkProduto>
                 </div>
                 <div className="meta" style={{ marginTop: 4 }}>
                   {i.fornecedor && <span>{i.fornecedor}</span>}
@@ -242,7 +244,9 @@ export function Grupo() {
                 {dados.itens.map((i) => (
                   <tr key={i.produto_id}>
                     <td className="texto-longo" title={i.descricao}>
-                      <b>{i.sku}</b> · {i.descricao}
+                      <LinkProduto id={i.produto_id}>
+                        <b>{i.sku}</b> · {i.descricao}
+                      </LinkProduto>
                     </td>
                     <td>{i.fornecedor ?? "—"}</td>
                     <td>{i.curva_abc ?? "—"}</td>

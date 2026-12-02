@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { api, baixar, Pagina } from "../../api";
 import { useVersao } from "../../componentes/atualizacao";
 import { Modal } from "../../componentes/Modal";
-import { Carregando, Vazio } from "../../componentes/ui";
+import { Carregando, LinkProduto, Vazio } from "../../componentes/ui";
 import { data, dataHora, moeda, qtd } from "../../formato";
 import {
   BarraFiltros,
@@ -92,7 +92,9 @@ export function Produtos({ f, setF }: { f: Filtros; setF: (f: Filtros) => void }
                 {dados.itens.map((i) => (
                   <tr key={`${i.filial_id}-${i.produto_id}`} onClick={() => setAberto(i)}>
                     <td className="texto-longo" title={i.descricao}>
-                      <b>{i.sku}</b> · {i.descricao}
+                      <LinkProduto id={i.produto_id}>
+                        <b>{i.sku}</b> · {i.descricao}
+                      </LinkProduto>
                     </td>
                     <td>{i.filial_codigo}</td>
                     <td>{i.curva_abc ?? "—"}</td>

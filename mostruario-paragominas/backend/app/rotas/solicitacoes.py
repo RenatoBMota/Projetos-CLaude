@@ -698,7 +698,7 @@ def amostras(filial_id: int | None = None, fornecedor_id: int | None = None, bus
                        "OR v.protocolo ILIKE %(busca)s)")
         params["busca"] = f"%{busca.strip()}%"
     return conn.execute(
-        f"""SELECT v.item_id, v.solicitacao_id, v.protocolo, v.filial_id, f.nome AS filial_nome,
+        f"""SELECT v.item_id, v.solicitacao_id, v.protocolo, v.filial_id, v.produto_id, f.nome AS filial_nome,
                    p.sku, p.descricao, p.unidade, fo.razao_social AS fornecedor_nome,
                    COALESCE(so.solicitante_nome, u.nome) AS requisitante_nome,
                    v.qtd_em_loja, v.valor_em_loja, v.primeira_expedicao_em, v.dias_em_exposicao

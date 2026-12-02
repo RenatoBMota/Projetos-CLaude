@@ -30,6 +30,7 @@ import {
   SeloStatus,
   Vazio,
   useToast,
+  LinkProduto,
 } from "../componentes/ui";
 import {
   data,
@@ -46,6 +47,7 @@ import {
 
 interface Item {
   item_id: number;
+  produto_id: number;
   sku: string;
   descricao: string;
   unidade: string;
@@ -898,7 +900,9 @@ function Itens({
               {s.itens.map((i) => (
                 <tr key={i.item_id}>
                   <td className="produto">
-                    <strong>{i.descricao}</strong>
+                    <LinkProduto id={i.produto_id}>
+                      <strong>{i.descricao}</strong>
+                    </LinkProduto>
                     <small className="sutil bloco">
                       {i.sku} · {i.fornecedor_nome ?? "sem fornecedor"} ·{" "}
                       {moeda(i.custo_referencia)}/{i.unidade}

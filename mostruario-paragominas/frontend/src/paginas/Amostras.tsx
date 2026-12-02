@@ -3,11 +3,12 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
 import { useVersao } from "../componentes/atualizacao";
-import { Cabecalho, Carregando, Indicador, Vazio } from "../componentes/ui";
+import { Cabecalho, Carregando, Indicador, LinkProduto, Vazio } from "../componentes/ui";
 import { data, moeda, qtd, useFiliais } from "../formato";
 
 interface Amostra {
   item_id: number;
+  produto_id: number;
   solicitacao_id: number;
   protocolo: string;
   filial_nome: string;
@@ -100,7 +101,9 @@ export function Amostras() {
                     <tr key={a.item_id}>
                       <td>{a.filial_nome}</td>
                       <td className="produto">
-                        <strong>{a.descricao}</strong>
+                        <LinkProduto id={a.produto_id}>
+                          <strong>{a.descricao}</strong>
+                        </LinkProduto>
                         <small className="sutil bloco">{a.sku}</small>
                       </td>
                       <td>{a.fornecedor_nome ?? "—"}</td>

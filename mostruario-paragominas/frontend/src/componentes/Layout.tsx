@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { BuscaProduto } from "./BuscaProduto";
 import { useRegisterSW } from "virtual:pwa-register/react";
 import { api } from "../api";
 import {
@@ -178,6 +179,7 @@ export function Layout() {
             <small>Paragominas</small>
           </div>
         </div>
+        <BuscaProduto variante="menu" />
         <nav>
           <NavLink to="/" end>
             <Home size={18} /> Início
@@ -284,6 +286,7 @@ export function Layout() {
         <header className="topo-celular">
           <img src="/icone.svg" alt="" />
           <strong>Mostruário</strong>
+          <BuscaProduto variante="topo" />
           <span className="avatar">{iniciais(usuario?.nome)}</span>
         </header>
         {!online && (
