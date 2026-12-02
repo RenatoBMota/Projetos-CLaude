@@ -53,7 +53,7 @@ interface Painel {
   por_filial: GrupoSituacao[];
   por_curva: GrupoSituacao[];
   por_prioridade: GrupoSituacao[];
-  por_categoria: GrupoSituacao[];
+  por_departamento: GrupoSituacao[];
   por_fornecedor: (GrupoSituacao & { valor_nao_exposto: number })[];
 }
 
@@ -73,7 +73,7 @@ export function PainelExposicao({ f, setF }: { f: Filtros; setF: (f: Filtros) =>
 
   return (
     <>
-      <BarraFiltros f={f} setF={setF} campos={["filial", "prioridade", "curva", "departamento", "categoria", "fornecedor"]} />
+      <BarraFiltros f={f} setF={setF} campos={["filial", "prioridade", "curva", "departamento", "fornecedor"]} />
       {erro && <div className="erro">{erro}</div>}
       {!p ? (
         <div className="cartao">
@@ -169,12 +169,12 @@ function Conteudo({ p }: { p: Painel }) {
           <GraficoSituacao dados={p.por_prioridade} rotulo={(g) => PRIORIDADES[g]?.rotulo ?? g} />
         </Grafico>
         <Grafico
-          titulo="Metragem por categoria"
+          titulo="Metragem por departamento"
           subtitulo="Área de exposição cadastrada: potencial x exposta."
-          vazio={!p.por_categoria.some((c) => Number(c.m2_potencial))}
+          vazio={!p.por_departamento.some((c) => Number(c.m2_potencial))}
           textoVazio="Cadastre a área de exposição (m²) dos produtos"
         >
-          <GraficoMetragem dados={p.por_categoria.filter((c) => Number(c.m2_potencial))} />
+          <GraficoMetragem dados={p.por_departamento.filter((c) => Number(c.m2_potencial))} />
         </Grafico>
       </div>
       <div className="grade-2" style={{ marginTop: 16 }}>

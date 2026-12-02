@@ -218,7 +218,7 @@ responsável pela exposição, gestor de filial, consulta) vê apenas esse menu.
 1. **Importar o estoque** (Configuração › Estoque) — envie a planilha exportada
    do Winthor (.xlsx ou .csv). Colunas obrigatórias: **filial, sku, quantidade**;
    opcionais: unidade, curva, custo, última entrada, descrição, fornecedor,
-   departamento, categoria, código de fábrica. Aceita os nomes do Winthor
+   departamento. Aceita os nomes do Winthor
    (CODFILIAL, CODPROD, QTESTGER, CUSTOULT, DTULTENT…). O sistema mostra uma
    prévia com as linhas com erro, que são ignoradas, e só grava quando você
    confirma. O mesmo arquivo não pode ser importado duas vezes.
@@ -249,13 +249,13 @@ responsável pela exposição, gestor de filial, consulta) vê apenas esse menu.
 - **Painel**: % exposto (expostos ÷ validados; pendentes de conferência não
   entram), valor armazenado não exposto, metragem potencial × exposta, tempo
   médio até expor, índice de validação, divergências, e gráficos por filial,
-  curva, prioridade, categoria e fornecedor. Todos os filtros valem para o
+  curva, prioridade, departamento e fornecedor. Todos os filtros valem para o
   painel inteiro.
 - **Produtos**: lista dos elegíveis com filtros (filial, situação, prioridade,
-  curva, departamento, categoria, fornecedor, revalidação, sem metragem) e
+  curva, departamento, fornecedor, revalidação, sem metragem) e
   exportação Excel/CSV. Clique para ver histórico de conferências, fotos e
   solicitações.
-- **Relatórios**: por filial, categoria, fornecedor e curva; lista de itens;
+- **Relatórios**: por filial, departamento, fornecedor e curva; lista de itens;
   solicitações e conferências por período. Todos exportam para Excel e CSV.
 
 ### Prioridade e prazos

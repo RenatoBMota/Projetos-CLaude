@@ -81,7 +81,7 @@ export function Conferencia() {
         <Aprovacoes lista={aprovacoes} aoMudar={carregar} />
       ) : (
         <>
-          <BarraFiltros f={f} setF={setF} campos={["busca", "filial", "prioridade", "curva", "departamento", "categoria", "fornecedor"]} />
+          <BarraFiltros f={f} setF={setF} campos={["busca", "filial", "prioridade", "curva", "departamento", "fornecedor"]} />
           {!dados ? (
             <div className="cartao">
               <Carregando />
@@ -137,7 +137,7 @@ function CartaoItem({ i, aoResponder }: { i: Item; aoResponder: (r: string) => v
           <strong>{i.descricao}</strong>
           <small className="sutil">
             {i.sku}
-            {i.codigo_fabrica ? ` · fáb. ${i.codigo_fabrica}` : ""} · {i.filial}
+            {" · "}{i.filial}
           </small>
         </div>
         <Selo mapa={PRIORIDADES} valor={i.prioridade} />

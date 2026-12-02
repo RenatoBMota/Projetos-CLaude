@@ -7,7 +7,7 @@ const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart
 const RELATORIOS: [string, string, string | undefined, boolean][] = [
   // [nome, rótulo, coluna com barra, usa período]
   ["filial", "Por filial", "valor_nao_exposto", false],
-  ["categoria", "Metragem por categoria", "m2_potencial", false],
+  ["departamento", "Por departamento", "m2_potencial", false],
   ["fornecedor", "Por fornecedor", "valor_nao_exposto", false],
   ["curva", "Por curva ABC", "elegiveis", false],
   ["itens", "Produtos (completo)", undefined, false],
@@ -17,7 +17,7 @@ const RELATORIOS: [string, string, string | undefined, boolean][] = [
 
 const AJUDA: Record<string, string> = {
   filial: "Expostos = Mostruário + conferência. % exposto não conta os pendentes de conferência.",
-  categoria: "m² potencial = soma da área de exposição dos elegíveis; produtos sem metragem aparecem na coluna própria.",
+  departamento: "m² potencial = soma da área de exposição dos elegíveis; produtos sem metragem aparecem na coluna própria.",
   fornecedor: "Valor não exposto = estoque dos produtos confirmados como não expostos (em solicitação).",
   itens: "Todos os produtos elegíveis com a situação atual — use os filtros acima.",
   solicitacoes: "Solicitações abertas no período, com prazo, atraso e tempo até a conclusão.",
@@ -43,7 +43,7 @@ export function RelatoriosExposicao({ f, setF }: { f: Filtros; setF: (f: Filtros
       <BarraFiltros
         f={f}
         setF={setF}
-        campos={periodo ? ["filial", "prioridade"] : ["busca", "filial", "situacao", "prioridade", "curva", "departamento", "categoria", "fornecedor"]}
+        campos={periodo ? ["filial", "prioridade"] : ["busca", "filial", "situacao", "prioridade", "curva", "departamento", "fornecedor"]}
       />
       {periodo && (
         <div className="filtros">

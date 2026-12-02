@@ -224,12 +224,10 @@ APELIDOS_ESTOQUE = {
     "custo_ultima_entrada": "custo", "custoult": "custo", "custo_real": "custo", "custo_fin": "custo",
     "dt_ultima_entrada": "ultima_entrada", "data_ultima_entrada": "ultima_entrada", "dtultent": "ultima_entrada",
     "dt_ult_entrada": "ultima_entrada", "ultima_compra": "ultima_entrada",
-    "depto": "departamento", "secao": "categoria", "codfab": "codigo_fabrica", "cod_fabrica": "codigo_fabrica",
-    "referencia": "codigo_fabrica",
+    "depto": "departamento",
 }
 COLUNAS_ESTOQUE = ["filial", "sku", "quantidade", "unidade", "curva", "custo", "ultima_entrada",
-                   "descricao", "fornecedor_codigo", "fornecedor_nome", "departamento", "categoria",
-                   "subcategoria", "codigo_fabrica"]
+                   "descricao", "fornecedor_codigo", "fornecedor_nome", "departamento"]
 
 
 def _data(valor) -> date | None:
@@ -311,8 +309,7 @@ def _analisar_estoque(conn: Connection, conteudo: bytes, nome: str) -> dict:
             "linha": n, "filial_id": filiais[cod_filial]["id"], "filial": cod_filial, "sku": sku,
             "quantidade": quantidade, "unidade": _texto(linha.get("unidade")), "curva_abc": curva,
             "custo_unitario": custo, "ultima_entrada": ultima, "descricao": descricao,
-            **{c: _texto(linha.get(c)) for c in ("fornecedor_codigo", "fornecedor_nome", "departamento",
-                                                 "categoria", "subcategoria", "codigo_fabrica")},
+            **{c: _texto(linha.get(c)) for c in ("fornecedor_codigo", "fornecedor_nome", "departamento")},
         })
     por_filial: dict[str, int] = {}
     for v in validas:
@@ -368,20 +365,16 @@ def importar_estoque(arquivo: UploadFile, data_referencia: date | None = Form(No
             fornecedores[cod] = conn.execute(
                 "INSERT INTO fornecedores (codigo, razao_social) VALUES (%s, %s) RETURNING id",
                 (v["fornecedor_codigo"], v["fornecedor_nome"])).fetchone()["id"]
-        classificacao = {"departamento": v["departamento"], "categoria": v["categoria"],
-                         "subcategoria": v["subcategoria"], "codigo_fabrica": v["codigo_fabrica"],
-                         "fornecedor_id": fornecedores.get(cod)}
+        classificacao = {"departamento": v["departamento"], "fornecedor_id": fornecedores.get(cod)}
         if v["sku"].upper() not in produtos:
             produtos[v["sku"].upper()] = conn.execute(
-                """INSERT INTO produtos (sku, descricao, unidade, custo_referencia, departamento, categoria,
-                                         subcategoria, codigo_fabrica, fornecedor_id)
-                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id""",
+                """INSERT INTO produtos (sku, descricao, unidade, custo_referencia, departamento, fornecedor_id)
+                   VALUES (%s, %s, %s, %s, %s, %s) RETURNING id""",
                 (v["sku"], v["descricao"], v["unidade"] or "PC", v["custo_unitario"] or 0, *classificacao.values()),
             ).fetchone()["id"]
         elif any(classificacao.values()):
             conn.execute(
-                """UPDATE produtos SET departamento = COALESCE(%s, departamento), categoria = COALESCE(%s, categoria),
-                          subcategoria = COALESCE(%s, subcategoria), codigo_fabrica = COALESCE(%s, codigo_fabrica),
+                """UPDATE produtos SET departamento = COALESCE(%s, departamento),
                           fornecedor_id = COALESCE(%s, fornecedor_id) WHERE id = %s""",
                 (*classificacao.values(), produtos[v["sku"].upper()]))
 
@@ -416,8 +409,8 @@ def listar_importacoes(_: dict = Depends(ver), conn: Connection = Depends(get_co
 # ---------------------------------------------------------------------------
 
 BASE_ITENS = """
-    SELECT v.*, p.sku, p.descricao, p.departamento, p.categoria, p.subcategoria, p.fornecedor_id,
-           p.codigo_fabrica, fo.razao_social AS fornecedor, f.codigo AS filial_codigo, f.nome AS filial,
+    SELECT v.*, p.sku, p.descricao, p.departamento, p.fornecedor_id,
+           fo.razao_social AS fornecedor, f.codigo AS filial_codigo, f.nome AS filial,
            CASE v.prioridade WHEN 'critica' THEN 1 WHEN 'alta' THEN 2 WHEN 'media' THEN 3 ELSE 4 END AS ordem_prioridade
     FROM vw_exposicao_situacao v
     JOIN produtos p ON p.id = v.produto_id
@@ -427,7 +420,7 @@ BASE_ITENS = """
 
 
 def filtros_itens(usuario: dict, filial_id: int | None = None, situacao: str = "", prioridade: str = "",
-                  curva: str = "", fornecedor_id: int | None = None, departamento: str = "", categoria: str = "",
+                  curva: str = "", fornecedor_id: int | None = None, departamento: str = "",
                   busca: str = "", revalidacao: bool | None = None, sem_metragem: bool | None = None
                   ) -> tuple[str, dict]:
     params: dict = {}
@@ -444,13 +437,11 @@ def filtros_itens(usuario: dict, filial_id: int | None = None, situacao: str = "
     if fornecedor_id:
         partes.append("x.fornecedor_id = %(fornecedor_id)s")
         params["fornecedor_id"] = fornecedor_id
-    for nome, valor in (("departamento", departamento), ("categoria", categoria)):
-        if valor.strip():
-            partes.append(f"x.{nome} = %({nome})s")
-            params[nome] = valor.strip()
+    if departamento.strip():
+        partes.append("x.departamento = %(departamento)s")
+        params["departamento"] = departamento.strip()
     for i, palavra in enumerate(busca.split()[:6]):
-        partes.append(f"(unaccent(x.sku) ILIKE unaccent(%(b{i})s) OR unaccent(x.descricao) ILIKE unaccent(%(b{i})s) "
-                      f"OR unaccent(COALESCE(x.codigo_fabrica, '')) ILIKE unaccent(%(b{i})s))")
+        partes.append(f"(unaccent(x.sku) ILIKE unaccent(%(b{i})s) OR unaccent(x.descricao) ILIKE unaccent(%(b{i})s))")
         params[f"b{i}"] = f"%{palavra}%"
     if revalidacao is not None:
         partes.append("x.revalidacao IS TRUE" if revalidacao else "x.revalidacao IS NOT TRUE")
@@ -460,9 +451,9 @@ def filtros_itens(usuario: dict, filial_id: int | None = None, situacao: str = "
 
 
 def _filtros_dep(filial_id: int | None = None, situacao: str = "", prioridade: str = "", curva: str = "",
-                 fornecedor_id: int | None = None, departamento: str = "", categoria: str = "", busca: str = "",
+                 fornecedor_id: int | None = None, departamento: str = "", busca: str = "",
                  revalidacao: bool | None = None, sem_metragem: bool | None = None, usuario: dict = Depends(ver)):
-    return filtros_itens(usuario, filial_id, situacao, prioridade, curva, fornecedor_id, departamento, categoria,
+    return filtros_itens(usuario, filial_id, situacao, prioridade, curva, fornecedor_id, departamento,
                          busca, revalidacao, sem_metragem)
 
 
@@ -484,12 +475,11 @@ def listar_itens(pagina: int = 1, limite: int = 50, filtro: tuple = Depends(_fil
 
 @router.get("/opcoes")
 def opcoes(usuario: dict = Depends(ver), conn: Connection = Depends(get_conn)):
-    """Valores para os filtros: departamentos, categorias e curvas existentes."""
+    """Valores para os filtros: departamentos e curvas existentes."""
     params: dict = {}
     onde = _abrangencia(usuario, "v.filial_id", params)
     linhas = conn.execute(
         f"""SELECT array_agg(DISTINCT p.departamento) FILTER (WHERE p.departamento IS NOT NULL) AS departamentos,
-                   array_agg(DISTINCT p.categoria) FILTER (WHERE p.categoria IS NOT NULL) AS categorias,
                    array_agg(DISTINCT upper(v.curva_abc)) FILTER (WHERE v.curva_abc IS NOT NULL) AS curvas
             FROM vw_exposicao_situacao v JOIN produtos p ON p.id = v.produto_id WHERE {onde}""", params).fetchone()
     return {k: sorted(v or []) for k, v in linhas.items()}
@@ -685,7 +675,7 @@ def decidir_nao_aplicavel(cid: int, dados: DecisaoIn, usuario: dict = Depends(ap
 # ---------------------------------------------------------------------------
 
 BASE_SOLICITACOES = """
-    SELECT s.*, p.sku, p.descricao, p.departamento, p.categoria, f.nome AS filial, f.codigo AS filial_codigo,
+    SELECT s.*, p.sku, p.descricao, p.departamento, f.nome AS filial, f.codigo AS filial_codigo,
            fo.razao_social AS fornecedor, r.nome AS responsavel,
            (s.status IN ('aguardando_exposicao', 'em_execucao') AND s.prazo < current_date) AS atrasada,
            CASE WHEN s.status IN ('aguardando_exposicao', 'em_execucao') THEN s.prazo - current_date END AS dias_para_prazo,
@@ -1010,7 +1000,7 @@ def painel(filtro: tuple = Depends(_filtros_dep), conn: Connection = Depends(get
         "por_filial": agrupar("filial"),
         "por_curva": agrupar("COALESCE(upper(curva_abc), '—')", "grupo"),
         "por_prioridade": agrupar("prioridade", "min(ordem_prioridade)"),
-        "por_categoria": agrupar("COALESCE(categoria, departamento, '(sem categoria)')", "m2_potencial DESC"),
+        "por_departamento": agrupar("COALESCE(departamento, '(sem departamento)')", "m2_potencial DESC"),
         "por_fornecedor": agrupar("COALESCE(fornecedor, '(sem fornecedor)')", "valor_nao_exposto DESC, elegiveis DESC"),
     }
 
@@ -1050,7 +1040,7 @@ RELATORIOS: dict[str, Relatorio] = {
     "itens": Relatorio("Situação dos produtos elegíveis", [
         ("filial", "Filial", "texto"), ("sku", "SKU", "texto"), ("descricao", "Produto", "texto"),
         ("fornecedor", "Fornecedor", "texto"), ("departamento", "Departamento", "texto"),
-        ("categoria", "Categoria", "texto"), ("curva_abc", "Curva", "texto"), ("prioridade_nome", "Prioridade", "texto"),
+        ("curva_abc", "Curva", "texto"), ("prioridade_nome", "Prioridade", "texto"),
         ("pontuacao", "Pontos", "int"), ("situacao_nome", "Situação", "texto"), ("quantidade", "Estoque", "qtd"),
         ("unidade", "Un.", "texto"), ("valor_estoque", "Valor do estoque", "moeda"),
         ("area_exposicao_m2", "m² exposição", "qtd"), ("ultima_entrada", "Última entrada", "data"),
@@ -1059,9 +1049,9 @@ RELATORIOS: dict[str, Relatorio] = {
         "SELECT * FROM ({base}) b ORDER BY ordem_prioridade, pontuacao DESC, descricao LIMIT 20000", False),
     "filial": Relatorio("Exposição por filial", [("grupo", "Filial", "texto")] + COLS_AGRUPADO,
                         AGRUPADO.format(chave="filial AS grupo", grupo="filial"), False),
-    "categoria": Relatorio("Metragem por departamento e categoria",
-                           [("departamento", "Departamento", "texto"), ("categoria", "Categoria", "texto")] + COLS_AGRUPADO,
-                           AGRUPADO.format(chave="departamento, categoria", grupo="departamento, categoria"), False),
+    "departamento": Relatorio("Exposição por departamento", [("grupo", "Departamento", "texto")] + COLS_AGRUPADO,
+                              AGRUPADO.format(chave="COALESCE(departamento, '(sem departamento)') AS grupo",
+                                              grupo="COALESCE(departamento, '(sem departamento)')"), False),
     "fornecedor": Relatorio("Exposição por fornecedor", [("grupo", "Fornecedor", "texto")] + COLS_AGRUPADO,
                             AGRUPADO.format(chave="fornecedor AS grupo", grupo="fornecedor"), False),
     "curva": Relatorio("Exposição por curva ABC", [("grupo", "Curva", "texto")] + COLS_AGRUPADO,

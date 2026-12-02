@@ -447,10 +447,7 @@ ALTER TABLE itens_solicitacao ADD COLUMN IF NOT EXISTS quantidade_pecas numeric(
 
 
 -- Classificação comercial e área necessária para expor (≠ área da peça)
-ALTER TABLE produtos ADD COLUMN IF NOT EXISTS codigo_fabrica text;
 ALTER TABLE produtos ADD COLUMN IF NOT EXISTS departamento text;
-ALTER TABLE produtos ADD COLUMN IF NOT EXISTS categoria text;
-ALTER TABLE produtos ADD COLUMN IF NOT EXISTS subcategoria text;
 ALTER TABLE produtos ADD COLUMN IF NOT EXISTS area_exposicao_m2 numeric(10,3) CHECK (area_exposicao_m2 > 0);
 
 -- Parâmetros gerais do módulo (uma linha): pesos, faixas, prazos, validade, fotos

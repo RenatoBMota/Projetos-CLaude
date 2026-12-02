@@ -55,8 +55,6 @@ export interface Item {
   descricao: string;
   fornecedor: string | null;
   departamento: string | null;
-  categoria: string | null;
-  codigo_fabrica: string | null;
   curva_abc: string | null;
   prioridade: string;
   pontuacao: number;
@@ -87,7 +85,6 @@ export interface Filtros {
   curva: string;
   fornecedor: string;
   departamento: string;
-  categoria: string;
   busca: string;
 }
 
@@ -98,7 +95,6 @@ export const FILTROS_VAZIOS: Filtros = {
   curva: "",
   fornecedor: "",
   departamento: "",
-  categoria: "",
   busca: "",
 };
 
@@ -111,12 +107,11 @@ export function consultaFiltros(f: Partial<Filtros>, extra: Record<string, strin
 
 interface Opcoes {
   departamentos: string[];
-  categorias: string[];
   curvas: string[];
 }
 
 function useOpcoes() {
-  const [o, setO] = useState<Opcoes>({ departamentos: [], categorias: [], curvas: [] });
+  const [o, setO] = useState<Opcoes>({ departamentos: [], curvas: [] });
   const [fornecedores, setFornecedores] = useState<{ id: number; razao_social: string }[]>([]);
   useEffect(() => {
     api<Opcoes>("/api/exposicao/opcoes").then(setO).catch(() => {});
@@ -132,7 +127,7 @@ type Campo = keyof Filtros;
 export function BarraFiltros({
   f,
   setF,
-  campos = ["busca", "filial", "situacao", "prioridade", "curva", "departamento", "categoria", "fornecedor"],
+  campos = ["busca", "filial", "situacao", "prioridade", "curva", "departamento", "fornecedor"],
 }: {
   f: Filtros;
   setF: (f: Filtros) => void;
@@ -147,7 +142,7 @@ export function BarraFiltros({
       {tem("busca") && (
         <div className="campo-icone busca">
           <Search size={16} />
-          <input placeholder="SKU, produto ou código de fábrica" value={f.busca} onChange={muda("busca")} />
+          <input placeholder="SKU ou produto" value={f.busca} onChange={muda("busca")} />
         </div>
       )}
       {tem("filial") && filiais.length > 1 && (
@@ -196,14 +191,6 @@ export function BarraFiltros({
         <select className="filtro" value={f.departamento} onChange={muda("departamento")} aria-label="Departamento">
           <option value="">Departamentos</option>
           {o.departamentos.map((c) => (
-            <option key={c}>{c}</option>
-          ))}
-        </select>
-      )}
-      {tem("categoria") && o.categorias.length > 0 && (
-        <select className="filtro" value={f.categoria} onChange={muda("categoria")} aria-label="Categoria">
-          <option value="">Categorias</option>
-          {o.categorias.map((c) => (
             <option key={c}>{c}</option>
           ))}
         </select>

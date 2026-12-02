@@ -22,8 +22,6 @@ CAMPOS: dict[str, tuple[str, str]] = {
     "area_exposicao_m2": ("numero", "Área de exposição (m²)"),
     "fornecedor_id": ("id", "Fornecedor"),
     "departamento": ("texto", "Departamento"),
-    "categoria": ("texto", "Categoria"),
-    "subcategoria": ("texto", "Subcategoria"),
     "sku": ("texto", "SKU"),
 }
 
@@ -192,7 +190,7 @@ def politicas_da_filial(conn: Connection, filial_id: int) -> list[dict]:
 
 SQL_ESTOQUE = """
     SELECT e.produto_id, e.quantidade, e.unidade, e.curva_abc, e.custo_unitario, e.ultima_entrada,
-           p.sku, p.ativo, p.fornecedor_id, p.departamento, p.categoria, p.subcategoria, p.area_exposicao_m2
+           p.sku, p.ativo, p.fornecedor_id, p.departamento, p.area_exposicao_m2
     FROM estoque_posicoes e JOIN produtos p ON p.id = e.produto_id
     WHERE e.filial_id = %(filial)s
       AND e.importacao_id = (SELECT max(importacao_id) FROM estoque_posicoes WHERE filial_id = %(filial)s)

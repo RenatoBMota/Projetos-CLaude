@@ -115,7 +115,7 @@ function Estoque() {
             <h2>Importar estoque do Winthor</h2>
             <p>
               Planilha .xlsx ou .csv com <b>filial, sku, quantidade</b> e, se tiver, unidade, curva, custo, ultima_entrada,
-              descricao, fornecedor, departamento e categoria. O sistema valida, mostra a prévia e só grava quando você confirmar.
+              descricao, fornecedor e departamento. O sistema valida, mostra a prévia e só grava quando você confirmar.
             </p>
           </div>
           <div className="botoes">

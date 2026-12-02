@@ -65,7 +65,7 @@ def test_pontuacao_e_prioridade():
 # ---------------------------------------------------------------------------
 
 def _planilha(linhas, cabecalho=("filial", "sku", "quantidade", "unidade", "curva", "custo", "ultima_entrada",
-                                 "descricao", "categoria")) -> bytes:
+                                 "descricao", "departamento")) -> bytes:
     wb = Workbook()
     ws = wb.active
     ws.append(list(cabecalho))
@@ -137,7 +137,7 @@ def test_importacao_previa_e_motor(modulo):
     assert itens[("PGM", "P1")]["situacao"] == "pendente_conferencia"
     assert itens[("PGM", "P1")]["prioridade"] == "critica"  # A(40) + estoque(20) + entrada recente(15) + ...
     assert float(itens[("PGM", "P1")]["valor_estoque"]) == 5000
-    assert itens[("PGM", "N1")]["categoria"] == "Pisos"
+    assert itens[("PGM", "N1")]["departamento"] == "Pisos"
     # escopo: conferente de Paragominas não vê Belém
     assert set(_itens(k, "conf")) == {("PGM", "P1"), ("PGM", "P2"), ("PGM", "N1")}
     assert set(_itens(k, "cons", curva="b")) == {("PGM", "P2")}
@@ -259,7 +259,7 @@ def test_conferencia_e_solicitacao(modulo, tmp_path, monkeypatch):
     assert k["c"].get("/api/exposicao/resumo", headers=k["conf"]).json()["filas"] == {"conferir": 0}
 
     # relatórios
-    for nome in ("itens", "filial", "categoria", "fornecedor", "curva", "solicitacoes", "conferencias"):
+    for nome in ("itens", "filial", "departamento", "fornecedor", "curva", "solicitacoes", "conferencias"):
         r = k["c"].get(f"/api/exposicao/relatorios/{nome}", headers=k["cons"])
         assert r.status_code == 200, (nome, r.text)
         assert r.json()["linhas"], nome
@@ -305,3 +305,4 @@ def test_parametros_e_feriados(modulo):
     sol = _conferir(k, "P1", "nao_exposto").json()["solicitacao"]
     prazo = date.fromisoformat(sol["prazo"])
     assert prazo > proximo and prazo.weekday() < 5
+
