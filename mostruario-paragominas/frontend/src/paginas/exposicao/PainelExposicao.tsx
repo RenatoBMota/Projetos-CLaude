@@ -1,11 +1,7 @@
 import {
-  AlertTriangle,
   CheckCircle2,
   ClipboardCheck,
   Hourglass,
-  PackageSearch,
-  Ruler,
-  Timer,
   Wallet,
   Warehouse,
   Wrench,
@@ -16,8 +12,8 @@ import { useVersao } from "../../componentes/atualizacao";
 import { Grafico, pct } from "../../componentes/TabelaDados";
 import { Carregando, Indicador, Vazio } from "../../componentes/ui";
 import { dataHora, moeda, qtd } from "../../formato";
-import { GraficoMetragem, GraficoRanking, GraficoSituacao, type GrupoSituacao } from "../Graficos";
-import { BarraFiltros, consultaFiltros, PRIORIDADES, useAtrasado, type Filtros } from "./comum";
+import { GraficoMetragem, GraficoSituacao, type GrupoSituacao } from "../Graficos";
+import { BarraFiltros, consultaFiltros, useAtrasado, type Filtros } from "./comum";
 
 interface Painel {
   indicadores: {
@@ -106,7 +102,7 @@ function Conteudo({ p }: { p: Painel }) {
           icone={CheckCircle2}
           rotulo="Produtos expostos"
           valor={pct(i.pct_exposto)}
-          detalhe={`${expostos} de ${validados} validados · ${i.expostos_mostruario} pelo Mostruário`}
+          detalhe={`${expostos} de ${validados} validados · ${i.elegiveis} elegíveis · ${qtd(i.m2_exposto)} de ${qtd(i.m2_potencial)} m²`}
           destaque
         />
         <Indicador
@@ -120,34 +116,15 @@ function Conteudo({ p }: { p: Painel }) {
           icone={ClipboardCheck}
           rotulo="Pendentes de conferência"
           valor={i.pendentes}
-          detalhe={`${i.revalidacao} para revalidar · validação ${pct(i.indice_validacao)}`}
+          detalhe={`${i.revalidacao} para revalidar · ${i.nao_localizados} não localizado(s)`}
           para="/exposicao/conferencia"
         />
         <Indicador
           icone={Wrench}
           rotulo="Solicitações abertas"
           valor={s.abertas}
-          detalhe={s.atrasadas ? `${s.atrasadas} atrasada(s)` : "nenhuma atrasada"}
+          detalhe={`${s.atrasadas ? `${s.atrasadas} atrasada(s)` : "nenhuma atrasada"}${s.dias_medios == null ? "" : ` · expor leva ${qtd(s.dias_medios)} dias`}`}
           para="/exposicao/solicitacoes"
-        />
-        <Indicador icone={PackageSearch} rotulo="Produtos elegíveis" valor={i.elegiveis} detalhe={`${moeda(i.valor_elegivel)} em estoque`} />
-        <Indicador
-          icone={Ruler}
-          rotulo="Metragem exposta"
-          valor={`${qtd(i.m2_exposto)} m²`}
-          detalhe={`de ${qtd(i.m2_potencial)} m² potenciais · ${i.sem_metragem} sem metragem`}
-        />
-        <Indicador
-          icone={Timer}
-          rotulo="Tempo médio até expor"
-          valor={s.dias_medios == null ? "—" : `${qtd(s.dias_medios)} dias`}
-          detalhe={`${s.concluidas} concluída(s) · ${pct(s.taxa_no_prazo)} no prazo`}
-        />
-        <Indicador
-          icone={AlertTriangle}
-          rotulo="Não localizados"
-          valor={i.nao_localizados}
-          detalhe={`${p.divergencias} divergência(s) em 90 dias · ${i.nao_aplicaveis} não aplicável(is)`}
         />
       </div>
       {i.avaliado_em && (
@@ -165,8 +142,8 @@ function Conteudo({ p }: { p: Painel }) {
         </Grafico>
       </div>
       <div className="grade-2" style={{ marginTop: 16 }}>
-        <Grafico titulo="Situação por prioridade" vazio={!p.por_prioridade.length} textoVazio="Sem dados">
-          <GraficoSituacao dados={p.por_prioridade} rotulo={(g) => PRIORIDADES[g]?.rotulo ?? g} />
+        <Grafico titulo="Elegíveis por fornecedor" vazio={!p.por_fornecedor.length} textoVazio="Sem dados">
+          <GraficoSituacao dados={p.por_fornecedor} />
         </Grafico>
         <Grafico
           titulo="Metragem por departamento"
@@ -175,19 +152,6 @@ function Conteudo({ p }: { p: Painel }) {
           textoVazio="Cadastre a área de exposição (m²) dos produtos"
         >
           <GraficoMetragem dados={p.por_departamento.filter((c) => Number(c.m2_potencial))} />
-        </Grafico>
-      </div>
-      <div className="grade-2" style={{ marginTop: 16 }}>
-        <Grafico
-          titulo="Valor não exposto por fornecedor"
-          subtitulo="Estoque dos produtos confirmados como não expostos."
-          vazio={!p.por_fornecedor.some((x) => Number(x.valor_nao_exposto))}
-          textoVazio="Nenhum produto não exposto"
-        >
-          <GraficoRanking dados={p.por_fornecedor.filter((x) => Number(x.valor_nao_exposto))} rotulo="grupo" valor="valor_nao_exposto" />
-        </Grafico>
-        <Grafico titulo="Elegíveis por fornecedor" vazio={!p.por_fornecedor.length} textoVazio="Sem dados">
-          <GraficoSituacao dados={p.por_fornecedor} />
         </Grafico>
       </div>
     </>

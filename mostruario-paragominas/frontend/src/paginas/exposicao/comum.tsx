@@ -1,13 +1,23 @@
-import { Search } from "lucide-react";
+import { Search, SlidersHorizontal } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api, Pagina, token } from "../../api";
 import { useFiliais } from "../../formato";
 
 export { PERFIS_EXPOSICAO } from "../../sessao";
 export const PERFIS_CONFIGURAR = ["admin", "gestor"];
-export const PERFIS_CONFERIR = ["conferente", "gestor_filial", "gestor", "admin"];
+export const PERFIS_CONFERIR = [
+  "conferente",
+  "gestor_filial",
+  "gestor",
+  "admin",
+];
 export const PERFIS_APROVAR = ["gestor_filial", "gestor", "admin"];
-export const PERFIS_EXECUTAR = ["responsavel_exposicao", "gestor_filial", "gestor", "admin"];
+export const PERFIS_EXECUTAR = [
+  "responsavel_exposicao",
+  "gestor_filial",
+  "gestor",
+  "admin",
+];
 
 export const SITUACOES: Record<string, { rotulo: string; cor: string }> = {
   pendente_conferencia: { rotulo: "Pendente de conferência", cor: "info" },
@@ -20,7 +30,10 @@ export const SITUACOES: Record<string, { rotulo: string; cor: string }> = {
   nao_aplicavel: { rotulo: "Não aplicável", cor: "" },
 };
 
-export const STATUS_SOLICITACAO: Record<string, { rotulo: string; cor: string }> = {
+export const STATUS_SOLICITACAO: Record<
+  string,
+  { rotulo: string; cor: string }
+> = {
   aguardando_exposicao: { rotulo: "Aguardando exposição", cor: "aviso" },
   em_execucao: { rotulo: "Em execução", cor: "info" },
   exposto: { rotulo: "Exposto", cor: "ok" },
@@ -41,7 +54,13 @@ export const RESULTADOS: Record<string, string> = {
   nao_aplicavel: "Não aplicável",
 };
 
-export function Selo({ mapa, valor }: { mapa: Record<string, { rotulo: string; cor: string }>; valor: string }) {
+export function Selo({
+  mapa,
+  valor,
+}: {
+  mapa: Record<string, { rotulo: string; cor: string }>;
+  valor: string;
+}) {
   const s = mapa[valor] ?? { rotulo: valor, cor: "" };
   return <span className={`selo ${s.cor}`}>{s.rotulo}</span>;
 }
@@ -100,9 +119,15 @@ export const FILTROS_VAZIOS: Filtros = {
   busca: "",
 };
 
-export function consultaFiltros(f: Partial<Filtros>, extra: Record<string, string> = {}) {
+export function consultaFiltros(
+  f: Partial<Filtros>,
+  extra: Record<string, string> = {},
+) {
   const q = new URLSearchParams(extra);
-  const mapa: Record<string, string> = { filial: "filial_id", fornecedor: "fornecedor_id" };
+  const mapa: Record<string, string> = {
+    filial: "filial_id",
+    fornecedor: "fornecedor_id",
+  };
   for (const [k, v] of Object.entries(f)) if (v) q.set(mapa[k] ?? k, v);
   return q.toString();
 }
@@ -114,10 +139,16 @@ interface Opcoes {
 
 function useOpcoes() {
   const [o, setO] = useState<Opcoes>({ departamentos: [], curvas: [] });
-  const [fornecedores, setFornecedores] = useState<{ id: number; razao_social: string }[]>([]);
+  const [fornecedores, setFornecedores] = useState<
+    { id: number; razao_social: string }[]
+  >([]);
   useEffect(() => {
-    api<Opcoes>("/api/exposicao/opcoes").then(setO).catch(() => {});
-    api<Pagina<{ id: number; razao_social: string }>>("/api/cadastros/fornecedores?ativos=true&limite=500")
+    api<Opcoes>("/api/exposicao/opcoes")
+      .then(setO)
+      .catch(() => {});
+    api<Pagina<{ id: number; razao_social: string }>>(
+      "/api/cadastros/fornecedores?ativos=true&limite=500",
+    )
       .then((r) => setFornecedores(r.itens))
       .catch(() => {});
   }, []);
@@ -129,7 +160,15 @@ type Campo = keyof Filtros;
 export function BarraFiltros({
   f,
   setF,
-  campos = ["busca", "filial", "situacao", "prioridade", "curva", "departamento", "fornecedor"],
+  campos = [
+    "busca",
+    "filial",
+    "situacao",
+    "prioridade",
+    "curva",
+    "departamento",
+    "fornecedor",
+  ],
 }: {
   f: Filtros;
   setF: (f: Filtros) => void;
@@ -137,78 +176,135 @@ export function BarraFiltros({
 }) {
   const filiais = useFiliais();
   const o = useOpcoes();
-  const muda = (c: Campo) => (e: { target: { value: string } }) => setF({ ...f, [c]: e.target.value });
+  const muda = (c: Campo) => (e: { target: { value: string } }) =>
+    setF({ ...f, [c]: e.target.value });
   const tem = (c: Campo) => campos.includes(c);
+  const [aberto, setAberto] = useState(false);
+  const ativos = campos.filter((c) => c !== "busca" && f[c]).length;
   return (
     <div className="barra">
       {tem("busca") && (
         <div className="campo-icone busca">
           <Search size={16} />
-          <input placeholder="SKU ou produto" value={f.busca} onChange={muda("busca")} />
+          <input
+            placeholder="SKU ou produto"
+            value={f.busca}
+            onChange={muda("busca")}
+          />
         </div>
       )}
-      {tem("filial") && filiais.length > 1 && (
-        <select className="filtro" value={f.filial} onChange={muda("filial")} aria-label="Filial">
-          <option value="">Todas as filiais</option>
-          {filiais.map((x) => (
-            <option key={x.id} value={x.id}>
-              {x.nome}
+      {campos.some((c) => c !== "busca") && (
+        <button
+          type="button"
+          className={`so-celular botao-filtros ${ativos ? "com-filtro" : ""}`}
+          onClick={() => setAberto(!aberto)}
+        >
+          <SlidersHorizontal size={16} /> Filtros{ativos ? ` (${ativos})` : ""}
+        </button>
+      )}
+      <div className={`filtros-extra ${aberto ? "aberto" : ""}`}>
+        {tem("filial") && filiais.length > 1 && (
+          <select
+            className="filtro"
+            value={f.filial}
+            onChange={muda("filial")}
+            aria-label="Filial"
+          >
+            <option value="">Todas as filiais</option>
+            {filiais.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.nome}
+              </option>
+            ))}
+          </select>
+        )}
+        {tem("situacao") && (
+          <select
+            className="filtro"
+            value={f.situacao}
+            onChange={muda("situacao")}
+            aria-label="Situação"
+          >
+            <option value="">Todas as situações</option>
+            <option value="exposto_mostruario,exposto_confirmado">
+              Expostos
             </option>
-          ))}
-        </select>
-      )}
-      {tem("situacao") && (
-        <select className="filtro" value={f.situacao} onChange={muda("situacao")} aria-label="Situação">
-          <option value="">Todas as situações</option>
-          <option value="exposto_mostruario,exposto_confirmado">Expostos</option>
-          <option value="aguardando_exposicao,em_execucao">Não expostos (em solicitação)</option>
-          {Object.entries(SITUACOES).map(([v, s]) => (
-            <option key={v} value={v}>
-              {s.rotulo}
+            <option value="aguardando_exposicao,em_execucao">
+              Não expostos (em solicitação)
             </option>
-          ))}
-        </select>
-      )}
-      {tem("prioridade") && (
-        <select className="filtro" value={f.prioridade} onChange={muda("prioridade")} aria-label="Prioridade">
-          <option value="">Todas as prioridades</option>
-          {Object.entries(PRIORIDADES).map(([v, s]) => (
-            <option key={v} value={v}>
-              {s.rotulo}
-            </option>
-          ))}
-        </select>
-      )}
-      {tem("curva") && o.curvas.length > 0 && (
-        <select className="filtro" value={f.curva} onChange={muda("curva")} aria-label="Curva ABC">
-          <option value="">Curva ABC</option>
-          {o.curvas.map((c) => (
-            <option key={c} value={c}>
-              Curva {c}
-            </option>
-          ))}
-        </select>
-      )}
-      {tem("departamento") && o.departamentos.length > 0 && (
-        <select className="filtro" value={f.departamento} onChange={muda("departamento")} aria-label="Departamento">
-          <option value="">Departamentos</option>
-          {o.departamentos.map((c) => (
-            <option key={c}>{c}</option>
-          ))}
-        </select>
-      )}
-      {tem("fornecedor") && o.fornecedores.length > 0 && (
-        <select className="filtro" value={f.fornecedor} onChange={muda("fornecedor")} aria-label="Fornecedor">
-          <option value="">Fornecedores</option>
-          {o.fornecedores.map((x) => (
-            <option key={x.id} value={x.id}>
-              {x.razao_social}
-            </option>
-          ))}
-        </select>
-      )}
+            {Object.entries(SITUACOES).map(([v, s]) => (
+              <option key={v} value={v}>
+                {s.rotulo}
+              </option>
+            ))}
+          </select>
+        )}
+        {tem("prioridade") && (
+          <select
+            className="filtro"
+            value={f.prioridade}
+            onChange={muda("prioridade")}
+            aria-label="Prioridade"
+          >
+            <option value="">Todas as prioridades</option>
+            {Object.entries(PRIORIDADES).map(([v, s]) => (
+              <option key={v} value={v}>
+                {s.rotulo}
+              </option>
+            ))}
+          </select>
+        )}
+        {tem("curva") && o.curvas.length > 0 && (
+          <select
+            className="filtro"
+            value={f.curva}
+            onChange={muda("curva")}
+            aria-label="Curva ABC"
+          >
+            <option value="">Curva ABC</option>
+            {o.curvas.map((c) => (
+              <option key={c} value={c}>
+                Curva {c}
+              </option>
+            ))}
+          </select>
+        )}
+        {tem("departamento") && o.departamentos.length > 0 && (
+          <select
+            className="filtro"
+            value={f.departamento}
+            onChange={muda("departamento")}
+            aria-label="Departamento"
+          >
+            <option value="">Departamentos</option>
+            {o.departamentos.map((c) => (
+              <option key={c}>{c}</option>
+            ))}
+          </select>
+        )}
+        {tem("fornecedor") && o.fornecedores.length > 0 && (
+          <select
+            className="filtro"
+            value={f.fornecedor}
+            onChange={muda("fornecedor")}
+            aria-label="Fornecedor"
+          >
+            <option value="">Fornecedores</option>
+            {o.fornecedores.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.razao_social}
+              </option>
+            ))}
+          </select>
+        )}
+      </div>
       {Object.entries(f).some(([k, v]) => v && campos.includes(k as Campo)) && (
-        <button className="link" onClick={() => setF({ ...f, ...Object.fromEntries(campos.map((c) => [c, ""])) })}>
+        <button
+          className="link"
+          onClick={() =>
+            setF({ ...f, ...Object.fromEntries(campos.map((c) => [c, ""])) })
+          }
+        >
           Limpar filtros
         </button>
       )}
@@ -234,7 +330,9 @@ export function Foto({ id, nome }: { id: number; nome: string }) {
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
     let u: string | null = null;
-    fetch(`/api/exposicao/evidencias/${id}`, { headers: { Authorization: `Bearer ${token.ler()}` } })
+    fetch(`/api/exposicao/evidencias/${id}`, {
+      headers: { Authorization: `Bearer ${token.ler()}` },
+    })
       .then((r) => (r.ok ? r.blob() : Promise.reject()))
       .then((b) => setUrl((u = URL.createObjectURL(b))))
       .catch(() => {});
@@ -244,7 +342,13 @@ export function Foto({ id, nome }: { id: number; nome: string }) {
   }, [id]);
   if (!url) return <span className="foto-evidencia vazia">{nome}</span>;
   return (
-    <a href={url} target="_blank" rel="noreferrer" className="foto-evidencia" title={nome}>
+    <a
+      href={url}
+      target="_blank"
+      rel="noreferrer"
+      className="foto-evidencia"
+      title={nome}
+    >
       <img src={url} alt={nome} />
     </a>
   );
@@ -267,10 +371,18 @@ export interface DadosMostruario {
 }
 
 /** Valida e grava no FormData; devolve a mensagem de erro, se houver. */
-export function anexarMostruario(form: FormData, d: DadosMostruario, porPeca: boolean): string | null {
-  if (d.nome.trim().length < 2) return "Informe o nome de quem está confirmando (requisitante)";
+export function anexarMostruario(
+  form: FormData,
+  d: DadosMostruario,
+  porPeca: boolean,
+): string | null {
+  if (d.nome.trim().length < 2)
+    return "Informe o nome de quem está confirmando (requisitante)";
   const n = Number(d.quantidade.replace(",", "."));
-  if (!(n > 0)) return porPeca ? "Informe a quantidade de peças expostas" : "Informe a quantidade exposta";
+  if (!(n > 0))
+    return porPeca
+      ? "Informe a quantidade de peças expostas"
+      : "Informe a quantidade exposta";
   form.append("requisitante_nome", d.nome.trim());
   form.append(porPeca ? "pecas" : "quantidade", String(n));
   return null;
@@ -289,7 +401,9 @@ export function CamposMostruario({
 }) {
   const [nomes, setNomes] = useState<string[]>([]);
   useEffect(() => {
-    api<{ nome: string }[]>(`/api/solicitacoes/solicitantes?busca=${encodeURIComponent(d.nome)}`)
+    api<{ nome: string }[]>(
+      `/api/solicitacoes/solicitantes?busca=${encodeURIComponent(d.nome)}`,
+    )
       .then((r) => setNomes(r.map((x) => x.nome)))
       .catch(() => {});
   }, [d.nome]);
@@ -299,11 +413,17 @@ export function CamposMostruario({
     <fieldset className="lancar-mostruario">
       <legend>Lançar no Mostruário</legend>
       <p className="nota" style={{ margin: 0 }}>
-        Entra como requisição já aprovada e expedida, porque a peça já está na loja.
+        Entra como requisição já aprovada e expedida, porque a peça já está na
+        loja.
       </p>
       <label>
         Quem está confirmando (requisitante) *
-        <input list="nomes-requisitantes" value={d.nome} onChange={(e) => setD({ ...d, nome: e.target.value })} autoComplete="off" />
+        <input
+          list="nomes-requisitantes"
+          value={d.nome}
+          onChange={(e) => setD({ ...d, nome: e.target.value })}
+          autoComplete="off"
+        />
         <datalist id="nomes-requisitantes">
           {nomes.map((x) => (
             <option key={x} value={x} />
@@ -311,11 +431,19 @@ export function CamposMostruario({
         </datalist>
       </label>
       <label>
-        {area ? "Quantidade de peças expostas *" : `Quantidade exposta${unidade ? ` (${unidade})` : ""} *`}
-        <input inputMode="decimal" value={d.quantidade} onChange={(e) => setD({ ...d, quantidade: e.target.value })} />
+        {area
+          ? "Quantidade de peças expostas *"
+          : `Quantidade exposta${unidade ? ` (${unidade})` : ""} *`}
+        <input
+          inputMode="decimal"
+          value={d.quantidade}
+          onChange={(e) => setD({ ...d, quantidade: e.target.value })}
+        />
         {area && n > 0 && (
           <small className="sutil">
-            = {(n * area).toLocaleString("pt-BR", { maximumFractionDigits: 3 })} m² ({area.toLocaleString("pt-BR", { maximumFractionDigits: 4 })} m² por peça)
+            = {(n * area).toLocaleString("pt-BR", { maximumFractionDigits: 3 })}{" "}
+            m² ({area.toLocaleString("pt-BR", { maximumFractionDigits: 4 })} m²
+            por peça)
           </small>
         )}
       </label>

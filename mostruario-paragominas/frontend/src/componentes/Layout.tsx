@@ -21,7 +21,16 @@ import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useRegisterSW } from "virtual:pwa-register/react";
 import { api } from "../api";
-import { PERFIS_EXPOSICAO, PERFIS_INVENTARIO, PERFIS_MOSTRUARIO, PERFIS_RELATORIOS, PERFIS_REQUISITANTE, temPerfil, useSessao } from "../sessao";
+import {
+  PERFIS_EXPOSICAO,
+  PERFIS_INVENTARIO,
+  PERFIS_MOSTRUARIO,
+  PERFIS_CONFIGURACAO,
+  PERFIS_RELATORIOS,
+  PERFIS_REQUISITANTE,
+  temPerfil,
+  useSessao,
+} from "../sessao";
 import { marcarIcone, notificar, useVersao } from "./atualizacao";
 import { Modal } from "./Modal";
 import { iniciais, useInstalar, useOnline, useTema, useToast } from "./ui";
@@ -34,7 +43,12 @@ interface Resumo {
  * Conta as tarefas pendentes de uma fila (Mostruário ou exposição). Recarrega sempre que
  * os dados mudam e avisa quando chega coisa nova.
  */
-function usePendencias(url: string | null, somar: (r: Resumo) => number, texto: (n: number) => string, destino: string) {
+function usePendencias(
+  url: string | null,
+  somar: (r: Resumo) => number,
+  texto: (n: number) => string,
+  destino: string,
+) {
   const [n, setN] = useState(0);
   const anterior = useRef<number | null>(null);
   const versao = useVersao();
@@ -50,8 +64,16 @@ function usePendencias(url: string | null, somar: (r: Resumo) => number, texto: 
         setN(total);
         if (novas > 0) {
           const t = texto(novas);
-          toast({ tipo: "info", texto: t, acao: { rotulo: "Ver", executar: () => navegar(destino) } });
-          if (document.visibilityState !== "visible") notificar("Mostruário — nova pendência", `${t} Total esperando: ${total}.`);
+          toast({
+            tipo: "info",
+            texto: t,
+            acao: { rotulo: "Ver", executar: () => navegar(destino) },
+          });
+          if (document.visibilityState !== "visible")
+            notificar(
+              "Mostruário — nova pendência",
+              `${t} Total esperando: ${total}.`,
+            );
         }
       })
       .catch(() => {});
@@ -59,11 +81,13 @@ function usePendencias(url: string | null, somar: (r: Resumo) => number, texto: 
   return n;
 }
 
-const soma = (r: Resumo, ...filas: string[]) => filas.reduce((t, f) => t + (r.filas[f] ?? 0), 0);
+const soma = (r: Resumo, ...filas: string[]) =>
+  filas.reduce((t, f) => t + (r.filas[f] ?? 0), 0);
 
 function useContadorTitulo(n: number) {
   useEffect(() => {
-    document.title = n > 0 ? `(${n}) Mostruário Paragominas` : "Mostruário Paragominas";
+    document.title =
+      n > 0 ? `(${n}) Mostruário Paragominas` : "Mostruário Paragominas";
     marcarIcone(n);
   }, [n]);
 }
@@ -71,7 +95,9 @@ function useContadorTitulo(n: number) {
 /** Botão para permitir avisos do sistema (aparece só enquanto o usuário não decidiu). */
 function useAvisos() {
   const suportado = "Notification" in window;
-  const [permissao, setPermissao] = useState(suportado ? Notification.permission : "denied");
+  const [permissao, setPermissao] = useState(
+    suportado ? Notification.permission : "denied",
+  );
   const pedir = () => Notification.requestPermission().then(setPermissao);
   return { pendente: suportado && permissao === "default", pedir };
 }
@@ -88,13 +114,19 @@ export function Layout() {
   const pendencias = usePendencias(
     mostruario ? "/api/solicitacoes/resumo" : null,
     (r) => soma(r, "comercial", "logistica", "expedicao"),
-    (n) => (n === 1 ? "Chegou 1 nova requisição para você." : `Chegaram ${n} novas requisições para você.`),
+    (n) =>
+      n === 1
+        ? "Chegou 1 nova requisição para você."
+        : `Chegaram ${n} novas requisições para você.`,
     "/",
   );
   const pendExposicao = usePendencias(
     exposicao ? "/api/exposicao/resumo" : null,
     (r) => soma(r, "conferir", "aprovar", "executar"),
-    (n) => (n === 1 ? "1 novo item do Armazenado não exposto para você." : `${n} novos itens do Armazenado não exposto para você.`),
+    (n) =>
+      n === 1
+        ? "1 novo item do Armazenado não exposto para você."
+        : `${n} novos itens do Armazenado não exposto para você.`,
     "/exposicao/conferencia",
   );
   useContadorTitulo(pendencias + pendExposicao);
@@ -109,18 +141,32 @@ export function Layout() {
   } = useRegisterSW();
   useEffect(() => {
     if (novaVersao)
-      toast({ tipo: "info", texto: "Nova versão disponível.", fixo: true, acao: { rotulo: "Atualizar", executar: () => updateServiceWorker(true) } });
+      toast({
+        tipo: "info",
+        texto: "Nova versão disponível.",
+        fixo: true,
+        acao: {
+          rotulo: "Atualizar",
+          executar: () => updateServiceWorker(true),
+        },
+      });
   }, [novaVersao]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => setMais(false), [local.pathname]);
 
-  const relatorios = temPerfil(usuario, ...PERFIS_RELATORIOS);
-  const admin = temPerfil(usuario, "admin");
+  const relatorios = temPerfil(usuario, ...PERFIS_RELATORIOS) || exposicao;
+  const admin = temPerfil(usuario, ...PERFIS_CONFIGURACAO);
   const requisitante = temPerfil(usuario, ...PERFIS_REQUISITANTE);
   const IconeTema = tema === "escuro" ? Moon : tema === "claro" ? Sun : Monitor;
-  const rotuloTema = tema === "escuro" ? "Tema escuro" : tema === "claro" ? "Tema claro" : "Tema automático";
+  const rotuloTema =
+    tema === "escuro"
+      ? "Tema escuro"
+      : tema === "claro"
+        ? "Tema claro"
+        : "Tema automático";
 
-  const acaoInstalar = () => (instalar.ios ? setDicaIos(true) : instalar.instalar());
+  const acaoInstalar = () =>
+    instalar.ios ? setDicaIos(true) : instalar.instalar();
 
   return (
     <div className="app">
@@ -136,11 +182,16 @@ export function Layout() {
           <NavLink to="/" end>
             <Home size={18} /> Início
           </NavLink>
+          {(mostruario || inventario) && (
+            <span className="grupo">Mostruário</span>
+          )}
           {mostruario && (
             <>
               <NavLink to="/requisicoes">
                 <ClipboardList size={18} /> Requisições
-                {pendencias > 0 && <span className="contador">{pendencias}</span>}
+                {pendencias > 0 && (
+                  <span className="contador">{pendencias}</span>
+                )}
               </NavLink>
               <NavLink to="/amostras">
                 <Store size={18} /> Em exposição
@@ -152,10 +203,13 @@ export function Layout() {
               <ClipboardCheck size={18} /> Inventário
             </NavLink>
           )}
+          {exposicao && <span className="grupo">Exposição</span>}
           {exposicao && (
             <NavLink to="/exposicao">
               <Warehouse size={18} /> Armazenado não exposto
-              {pendExposicao > 0 && <span className="contador">{pendExposicao}</span>}
+              {pendExposicao > 0 && (
+                <span className="contador">{pendExposicao}</span>
+              )}
             </NavLink>
           )}
           {(relatorios || admin) && <span className="grupo">Gestão</span>}
@@ -172,12 +226,20 @@ export function Layout() {
         </nav>
         <div className="menu-rodape">
           {avisos.pendente && (
-            <button className="link" onClick={avisos.pedir} style={{ justifyContent: "flex-start" }}>
+            <button
+              className="link"
+              onClick={avisos.pedir}
+              style={{ justifyContent: "flex-start" }}
+            >
               <Bell size={16} /> Ativar avisos de pendências
             </button>
           )}
           {instalar.disponivel && (
-            <button className="link" onClick={acaoInstalar} style={{ justifyContent: "flex-start" }}>
+            <button
+              className="link"
+              onClick={acaoInstalar}
+              style={{ justifyContent: "flex-start" }}
+            >
               <Download size={16} /> Instalar aplicativo
             </button>
           )}
@@ -189,14 +251,29 @@ export function Layout() {
             </div>
           </div>
           <div className="acoes-rodape">
-            <button className="icone" onClick={alternarTema} title={rotuloTema} aria-label={rotuloTema}>
+            <button
+              className="icone"
+              onClick={alternarTema}
+              title={rotuloTema}
+              aria-label={rotuloTema}
+            >
               <IconeTema size={18} />
             </button>
-            <NavLink to="/minha-senha" className="botao icone" title="Trocar senha" aria-label="Trocar senha">
+            <NavLink
+              to="/minha-senha"
+              className="botao icone"
+              title="Trocar senha"
+              aria-label="Trocar senha"
+            >
               <KeyRound size={18} />
             </NavLink>
             <span className="espaco" />
-            <button className="icone" onClick={sair} title="Sair" aria-label="Sair">
+            <button
+              className="icone"
+              onClick={sair}
+              title="Sair"
+              aria-label="Sair"
+            >
               <LogOut size={18} />
             </button>
           </div>
@@ -211,7 +288,8 @@ export function Layout() {
         </header>
         {!online && (
           <div className="faixa-offline">
-            <WifiOff size={16} /> Sem conexão — os dados podem estar desatualizados.
+            <WifiOff size={16} /> Sem conexão — os dados podem estar
+            desatualizados.
           </div>
         )}
         <main className="conteudo">
@@ -230,7 +308,11 @@ export function Layout() {
           </NavLink>
         )}
         {requisitante && (
-          <NavLink to="/requisicoes/nova" className="novo" aria-label="Nova requisição">
+          <NavLink
+            to="/requisicoes/nova"
+            className="novo"
+            aria-label="Nova requisição"
+          >
             <span className="bola-nova">
               <Plus size={24} />
             </span>
@@ -245,7 +327,9 @@ export function Layout() {
         {exposicao && !(mostruario && requisitante) && (
           <NavLink to="/exposicao">
             <Warehouse size={22} /> Armazenado
-            {pendExposicao > 0 && <span className="contador">{pendExposicao}</span>}
+            {pendExposicao > 0 && (
+              <span className="contador">{pendExposicao}</span>
+            )}
           </NavLink>
         )}
         <button onClick={() => setMais(true)}>
@@ -264,7 +348,9 @@ export function Layout() {
             {exposicao && (
               <NavLink to="/exposicao">
                 <Warehouse size={20} /> Armazenado não exposto
-                {pendExposicao > 0 && <span className="contador">{pendExposicao}</span>}
+                {pendExposicao > 0 && (
+                  <span className="contador">{pendExposicao}</span>
+                )}
               </NavLink>
             )}
             {relatorios && (
@@ -302,11 +388,14 @@ export function Layout() {
       )}
 
       {dicaIos && (
-        <Modal titulo="Instalar no iPhone / iPad" aoFechar={() => setDicaIos(false)}>
+        <Modal
+          titulo="Instalar no iPhone / iPad"
+          aoFechar={() => setDicaIos(false)}
+        >
           <div className="formulario">
             <p>
-              No Safari, toque em <b>Compartilhar</b> (o quadrado com a seta para cima) e depois em{" "}
-              <b>Adicionar à Tela de Início</b>.
+              No Safari, toque em <b>Compartilhar</b> (o quadrado com a seta
+              para cima) e depois em <b>Adicionar à Tela de Início</b>.
             </p>
           </div>
         </Modal>

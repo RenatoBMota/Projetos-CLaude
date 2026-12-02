@@ -12,7 +12,7 @@ import { Login } from "./paginas/Login";
 import { NovaRequisicao } from "./paginas/NovaRequisicao";
 import { Requisicoes } from "./paginas/Requisicoes";
 import { TrocarSenha } from "./paginas/TrocarSenha";
-import { PERFIS_EXPOSICAO, PERFIS_INVENTARIO, PERFIS_MOSTRUARIO, PERFIS_RELATORIOS, ProvedorSessao, temPerfil, useSessao } from "./sessao";
+import { PERFIS_EXPOSICAO, PERFIS_INVENTARIO, PERFIS_MOSTRUARIO, PERFIS_CONFIGURACAO, PERFIS_RELATORIOS, ProvedorSessao, temPerfil, useSessao } from "./sessao";
 
 // Telas pesadas (gráficos, cadastros) carregadas só quando abertas
 const Relatorios = lazy(() => import("./paginas/Relatorios").then((m) => ({ default: m.Relatorios })));
@@ -49,8 +49,8 @@ function App() {
             )}
             {temPerfil(usuario, ...PERFIS_INVENTARIO) && <Route path="inventario/*" element={<Inventario />} />}
             {temPerfil(usuario, ...PERFIS_EXPOSICAO) && <Route path="exposicao/*" element={<Exposicao />} />}
-            {temPerfil(usuario, ...PERFIS_RELATORIOS) && <Route path="relatorios/*" element={<Relatorios />} />}
-            {temPerfil(usuario, "admin") && <Route path="configuracao/*" element={<Configuracao />} />}
+            {temPerfil(usuario, ...PERFIS_RELATORIOS, ...PERFIS_EXPOSICAO) && <Route path="relatorios/*" element={<Relatorios />} />}
+            {temPerfil(usuario, ...PERFIS_CONFIGURACAO) && <Route path="configuracao/*" element={<Configuracao />} />}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>

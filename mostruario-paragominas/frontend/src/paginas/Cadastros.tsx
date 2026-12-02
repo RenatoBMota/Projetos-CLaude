@@ -1,4 +1,11 @@
-import { ChangeEvent, FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import {
+  ChangeEvent,
+  FormEvent,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { Download, FileUp, Pencil, Plus, Search } from "lucide-react";
 import { NavLink, Navigate, Route, Routes } from "react-router-dom";
 import { api, baixar, enviar, Pagina } from "../api";
@@ -41,7 +48,11 @@ const TIPOS_MOTIVO = [
 ];
 
 const moeda = (v: unknown) =>
-  Number(v ?? 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: 2 });
+  Number(v ?? 0).toLocaleString("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+    minimumFractionDigits: 2,
+  });
 
 const CADASTROS: Config[] = [
   {
@@ -50,7 +61,12 @@ const CADASTROS: Config[] = [
     singular: "produto",
     campos: [
       { nome: "sku", rotulo: "SKU", obrigatorio: true, naTabela: true },
-      { nome: "descricao", rotulo: "Descrição", obrigatorio: true, naTabela: true },
+      {
+        nome: "descricao",
+        rotulo: "Descrição",
+        obrigatorio: true,
+        naTabela: true,
+      },
       { nome: "marca", rotulo: "Marca", naTabela: true },
       { nome: "linha", rotulo: "Linha" },
       { nome: "formato", rotulo: "Formato", naTabela: true },
@@ -62,7 +78,14 @@ const CADASTROS: Config[] = [
         naTabela: true,
         exibir: (r) => String(r.fornecedor_nome ?? "—"),
       },
-      { nome: "custo_referencia", rotulo: "Custo de referência (R$)", tipo: "numero", padrao: 0, naTabela: true, exibir: (r) => moeda(r.custo_referencia) },
+      {
+        nome: "custo_referencia",
+        rotulo: "Custo de referência (R$)",
+        tipo: "numero",
+        padrao: 0,
+        naTabela: true,
+        exibir: (r) => moeda(r.custo_referencia),
+      },
       {
         nome: "peca_largura_cm",
         rotulo: "Peça: largura (cm)",
@@ -72,9 +95,16 @@ const CADASTROS: Config[] = [
         dica: "Deixe as medidas vazias para o sistema ler da descrição (ex.: “33X46A … 2,23”).",
         naTabela: true,
         exibir: (r) =>
-          r.peca_largura_cm ? `${qtd(r.peca_largura_cm)}×${qtd(r.peca_comprimento_cm)} cm` : "—",
+          r.peca_largura_cm
+            ? `${qtd(r.peca_largura_cm)}×${qtd(r.peca_comprimento_cm)} cm`
+            : "—",
       },
-      { nome: "peca_comprimento_cm", rotulo: "Peça: comprimento (cm)", tipo: "numero", opcional: true },
+      {
+        nome: "peca_comprimento_cm",
+        rotulo: "Peça: comprimento (cm)",
+        tipo: "numero",
+        opcional: true,
+      },
       {
         nome: "m2_caixa",
         rotulo: "m² por caixa",
@@ -82,7 +112,10 @@ const CADASTROS: Config[] = [
         tipo: "numero",
         opcional: true,
         naTabela: true,
-        exibir: (r) => (r.m2_caixa ? `${qtd(r.m2_caixa)} m² · ${r.pecas_caixa ?? "?"} pç` : "—"),
+        exibir: (r) =>
+          r.m2_caixa
+            ? `${qtd(r.m2_caixa)} m² · ${r.pecas_caixa ?? "?"} pç`
+            : "—",
       },
       { nome: "departamento", rotulo: "Departamento", opcional: true },
       {
@@ -100,7 +133,12 @@ const CADASTROS: Config[] = [
     singular: "fornecedor",
     campos: [
       { nome: "codigo", rotulo: "Código", obrigatorio: true, naTabela: true },
-      { nome: "razao_social", rotulo: "Razão social", obrigatorio: true, naTabela: true },
+      {
+        nome: "razao_social",
+        rotulo: "Razão social",
+        obrigatorio: true,
+        naTabela: true,
+      },
       { nome: "cnpj", rotulo: "CNPJ", naTabela: true },
       { nome: "contato", rotulo: "Contato", naTabela: true },
     ],
@@ -129,9 +167,16 @@ const CADASTROS: Config[] = [
         padrao: "descarte",
         obrigatorio: true,
         naTabela: true,
-        exibir: (r) => TIPOS_MOTIVO.find((t) => t.valor === r.tipo)?.rotulo ?? String(r.tipo),
+        exibir: (r) =>
+          TIPOS_MOTIVO.find((t) => t.valor === r.tipo)?.rotulo ??
+          String(r.tipo),
       },
-      { nome: "descricao", rotulo: "Descrição", obrigatorio: true, naTabela: true },
+      {
+        nome: "descricao",
+        rotulo: "Descrição",
+        obrigatorio: true,
+        naTabela: true,
+      },
       {
         nome: "exige_observacao",
         rotulo: "Exige observação",
@@ -156,7 +201,11 @@ export function Cadastros() {
       </nav>
       <Routes>
         {CADASTROS.map((c) => (
-          <Route key={c.entidade} path={c.entidade} element={<TabelaCadastro key={c.entidade} config={c} />} />
+          <Route
+            key={c.entidade}
+            path={c.entidade}
+            element={<TabelaCadastro key={c.entidade} config={c} />}
+          />
         ))}
         <Route path="*" element={<Navigate to="produtos" replace />} />
       </Routes>
@@ -177,7 +226,11 @@ function TabelaCadastro({ config }: { config: Config }) {
   const versao = useVersao();
 
   const carregar = useCallback(() => {
-    const q = new URLSearchParams({ busca, pagina: String(pagina), limite: String(POR_PAGINA) });
+    const q = new URLSearchParams({
+      busca,
+      pagina: String(pagina),
+      limite: String(POR_PAGINA),
+    });
     if (!inativos) q.set("ativos", "true");
     api<Pagina<Registro>>(`/api/cadastros/${config.entidade}?${q}`)
       .then(setDados)
@@ -189,7 +242,16 @@ function TabelaCadastro({ config }: { config: Config }) {
     return () => clearTimeout(t);
   }, [carregar, versao]);
 
-  const colunas = config.campos.filter((c) => c.naTabela);
+  // Colunas sem nenhum valor na página atual (ex.: marca, formato) ficam escondidas.
+  const colunas = config.campos.filter(
+    (c) =>
+      c.naTabela &&
+      (!dados?.itens.length ||
+        dados.itens.some((r) => {
+          const v = c.exibir ? c.exibir(r) : r[c.nome];
+          return v != null && v !== "" && v !== "—";
+        })),
+  );
   const paginas = dados ? Math.max(1, Math.ceil(dados.total / POR_PAGINA)) : 1;
 
   return (
@@ -207,7 +269,11 @@ function TabelaCadastro({ config }: { config: Config }) {
           />
         </div>
         <label className="check">
-          <input type="checkbox" checked={inativos} onChange={(e) => setInativos(e.target.checked)} />
+          <input
+            type="checkbox"
+            checked={inativos}
+            onChange={(e) => setInativos(e.target.checked)}
+          />
           Mostrar inativos
         </label>
         <span className="espaco" />
@@ -217,7 +283,8 @@ function TabelaCadastro({ config }: { config: Config }) {
           </button>
         )}
         <button className="primario" onClick={() => setEditando("novo")}>
-          <Plus size={16} /> {config.feminino ? "Nova" : "Novo"} {config.singular}
+          <Plus size={16} /> {config.feminino ? "Nova" : "Novo"}{" "}
+          {config.singular}
         </button>
       </div>
       {erro && <div className="erro">{erro}</div>}
@@ -241,7 +308,9 @@ function TabelaCadastro({ config }: { config: Config }) {
                   </td>
                 ))}
                 <td>
-                  <span className={`selo ${r.ativo ? "ok" : ""}`}>{r.ativo ? "Ativo" : "Inativo"}</span>
+                  <span className={`selo ${r.ativo ? "ok" : ""}`}>
+                    {r.ativo ? "Ativo" : "Inativo"}
+                  </span>
                 </td>
                 <td className="acoes">
                   <button className="link" onClick={() => setEditando(r)}>
@@ -270,7 +339,10 @@ function TabelaCadastro({ config }: { config: Config }) {
           <span>
             {pagina} / {paginas}
           </span>
-          <button disabled={pagina >= paginas} onClick={() => setPagina(pagina + 1)}>
+          <button
+            disabled={pagina >= paginas}
+            onClick={() => setPagina(pagina + 1)}
+          >
             Próxima
           </button>
         </div>
@@ -299,11 +371,13 @@ function TabelaCadastro({ config }: { config: Config }) {
 }
 
 function useFornecedores() {
-  const [lista, setLista] = useState<{ id: number; codigo: string; razao_social: string }[]>([]);
+  const [lista, setLista] = useState<
+    { id: number; codigo: string; razao_social: string }[]
+  >([]);
   useEffect(() => {
-    api<Pagina<{ id: number; codigo: string; razao_social: string }>>("/api/cadastros/fornecedores?ativos=true&limite=500").then(
-      (r) => setLista(r.itens),
-    );
+    api<Pagina<{ id: number; codigo: string; razao_social: string }>>(
+      "/api/cadastros/fornecedores?ativos=true&limite=500",
+    ).then((r) => setLista(r.itens));
   }, []);
   return lista;
 }
@@ -320,15 +394,19 @@ function FormularioCadastro({
   aoSalvar: () => void;
 }) {
   const inicial: Record<string, unknown> = { ativo: true };
-  for (const c of config.campos) inicial[c.nome] = registro ? registro[c.nome] : c.padrao ?? "";
+  for (const c of config.campos)
+    inicial[c.nome] = registro ? registro[c.nome] : (c.padrao ?? "");
   if (registro) inicial.ativo = registro.ativo;
   const [valores, setValores] = useState(inicial);
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
-  const precisaFornecedores = config.campos.some((c) => c.tipo === "fornecedor");
+  const precisaFornecedores = config.campos.some(
+    (c) => c.tipo === "fornecedor",
+  );
   const fornecedores = useFornecedores();
 
-  const mudar = (nome: string, valor: unknown) => setValores((v) => ({ ...v, [nome]: valor }));
+  const mudar = (nome: string, valor: unknown) =>
+    setValores((v) => ({ ...v, [nome]: valor }));
 
   const salvar = async (e: FormEvent) => {
     e.preventDefault();
@@ -339,11 +417,21 @@ function FormularioCadastro({
       const v = valores[c.nome];
       if (c.tipo === "fornecedor") corpo[c.nome] = v ? Number(v) : null;
       else if (c.tipo === "numero")
-        corpo[c.nome] = v === "" || v == null ? (c.opcional ? null : 0) : String(v).replace(",", ".");
+        corpo[c.nome] =
+          v === "" || v == null
+            ? c.opcional
+              ? null
+              : 0
+            : String(v).replace(",", ".");
       else corpo[c.nome] = v === "" ? null : v;
     }
     try {
-      if (registro) await enviar(`/api/cadastros/${config.entidade}/${registro.id}`, "PUT", corpo);
+      if (registro)
+        await enviar(
+          `/api/cadastros/${config.entidade}/${registro.id}`,
+          "PUT",
+          corpo,
+        );
       else await enviar(`/api/cadastros/${config.entidade}`, "POST", corpo);
       aoSalvar();
     } catch (err) {
@@ -354,14 +442,21 @@ function FormularioCadastro({
   };
 
   return (
-    <Modal titulo={`${registro ? "Editar" : config.feminino ? "Nova" : "Novo"} ${config.singular}`} aoFechar={aoFechar}>
+    <Modal
+      titulo={`${registro ? "Editar" : config.feminino ? "Nova" : "Novo"} ${config.singular}`}
+      aoFechar={aoFechar}
+    >
       <form className="formulario" onSubmit={salvar}>
         {config.campos.map((c) => {
           const v = valores[c.nome];
           if (c.tipo === "bool")
             return (
               <label key={c.nome} className="check">
-                <input type="checkbox" checked={!!v} onChange={(e) => mudar(c.nome, e.target.checked)} />
+                <input
+                  type="checkbox"
+                  checked={!!v}
+                  onChange={(e) => mudar(c.nome, e.target.checked)}
+                />
                 {c.rotulo}
               </label>
             );
@@ -369,9 +464,16 @@ function FormularioCadastro({
             <label key={c.nome}>
               {c.rotulo}
               {c.obrigatorio && " *"}
-              {c.dica && <small className="sutil" style={{ fontWeight: 400 }}>{c.dica}</small>}
+              {c.dica && (
+                <small className="sutil" style={{ fontWeight: 400 }}>
+                  {c.dica}
+                </small>
+              )}
               {c.tipo === "select" ? (
-                <select value={String(v)} onChange={(e) => mudar(c.nome, e.target.value)}>
+                <select
+                  value={String(v)}
+                  onChange={(e) => mudar(c.nome, e.target.value)}
+                >
                   {c.opcoes!.map((o) => (
                     <option key={o.valor} value={o.valor}>
                       {o.rotulo}
@@ -379,7 +481,10 @@ function FormularioCadastro({
                   ))}
                 </select>
               ) : c.tipo === "fornecedor" && precisaFornecedores ? (
-                <select value={v ? String(v) : ""} onChange={(e) => mudar(c.nome, e.target.value)}>
+                <select
+                  value={v ? String(v) : ""}
+                  onChange={(e) => mudar(c.nome, e.target.value)}
+                >
                   <option value="">— sem fornecedor —</option>
                   {fornecedores.map((f) => (
                     <option key={f.id} value={f.id}>
@@ -399,7 +504,11 @@ function FormularioCadastro({
           );
         })}
         <label className="check">
-          <input type="checkbox" checked={!!valores.ativo} onChange={(e) => mudar("ativo", e.target.checked)} />
+          <input
+            type="checkbox"
+            checked={!!valores.ativo}
+            onChange={(e) => mudar("ativo", e.target.checked)}
+          />
           Ativo
         </label>
         {erro && <div className="erro">{erro}</div>}
@@ -439,7 +548,12 @@ function ImportarProdutos({ aoFechar }: { aoFechar: () => void }) {
     const form = new FormData();
     form.append("arquivo", arquivo);
     try {
-      setResultado(await api<ResultadoImportacao>("/api/cadastros/produtos/importar", { method: "POST", body: form }));
+      setResultado(
+        await api<ResultadoImportacao>("/api/cadastros/produtos/importar", {
+          method: "POST",
+          body: form,
+        }),
+      );
     } catch (err) {
       setErro((err as Error).message);
     } finally {
@@ -451,11 +565,19 @@ function ImportarProdutos({ aoFechar }: { aoFechar: () => void }) {
     <Modal titulo="Importar produtos" aoFechar={aoFechar}>
       <div className="formulario">
         <p className="sutil">
-          Envie a planilha exportada do ERP (.xlsx ou .csv). Colunas obrigatórias: <b>sku</b> e <b>descricao</b>. Opcionais:
-          marca, linha, formato, unidade, fornecedor_codigo, fornecedor_nome e custo. Produtos já cadastrados são
-          atualizados pelo SKU. Se houver qualquer erro, nada é gravado.
+          Envie a planilha exportada do ERP (.xlsx ou .csv). Colunas
+          obrigatórias: <b>sku</b> e <b>descricao</b>. Opcionais: marca, linha,
+          formato, unidade, fornecedor_codigo, fornecedor_nome e custo. Produtos
+          já cadastrados são atualizados pelo SKU. Se houver qualquer erro, nada
+          é gravado.
         </p>
-        <button type="button" className="link" onClick={() => baixar("/api/cadastros/produtos/modelo", "modelo_produtos.xlsx")}>
+        <button
+          type="button"
+          className="link"
+          onClick={() =>
+            baixar("/api/cadastros/produtos/modelo", "modelo_produtos.xlsx")
+          }
+        >
           <Download size={14} /> Baixar planilha modelo
         </button>
         <input
@@ -470,8 +592,12 @@ function ImportarProdutos({ aoFechar }: { aoFechar: () => void }) {
         {erro && <div className="erro">{erro}</div>}
         {resultado?.importado && (
           <div className="sucesso">
-            Importação concluída: {resultado.inseridos} novo(s), {resultado.atualizados} atualizado(s)
-            {resultado.fornecedores_criados ? `, ${resultado.fornecedores_criados} fornecedor(es) criado(s)` : ""}.
+            Importação concluída: {resultado.inseridos} novo(s),{" "}
+            {resultado.atualizados} atualizado(s)
+            {resultado.fornecedores_criados
+              ? `, ${resultado.fornecedores_criados} fornecedor(es) criado(s)`
+              : ""}
+            .
           </div>
         )}
         {resultado && !resultado.importado && (
@@ -484,14 +610,20 @@ function ImportarProdutos({ aoFechar }: { aoFechar: () => void }) {
                 </li>
               ))}
             </ul>
-            {resultado.erros.length > 50 && <p>… e mais {resultado.erros.length - 50} erro(s).</p>}
+            {resultado.erros.length > 50 && (
+              <p>… e mais {resultado.erros.length - 50} erro(s).</p>
+            )}
           </div>
         )}
         <footer>
           <button type="button" onClick={aoFechar}>
             Fechar
           </button>
-          <button className="primario" disabled={!arquivo || enviando} onClick={importar}>
+          <button
+            className="primario"
+            disabled={!arquivo || enviando}
+            onClick={importar}
+          >
             {enviando ? "Importando…" : "Importar"}
           </button>
         </footer>

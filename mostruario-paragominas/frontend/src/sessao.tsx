@@ -62,6 +62,7 @@ export const PERFIS_MOSTRUARIO = [
   "admin",
 ];
 
+export const PERFIS_CONFIGURACAO = ["admin", "gestor"];
 export const PERFIS_INVENTARIO = ["admin", "gestor", "deposito", "gestor_filial", "conferente"];
 
 export const PERFIS_EXPOSICAO = ["admin", "gestor", "gestor_filial", "conferente", "responsavel_exposicao", "consulta", "deposito"];

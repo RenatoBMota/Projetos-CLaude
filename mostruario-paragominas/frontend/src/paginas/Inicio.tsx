@@ -174,13 +174,6 @@ export function Inicio() {
                     : "/exposicao/solicitacoes"
                 }
               />
-              <Indicador
-                icone={Store}
-                rotulo="Painel do módulo"
-                valor="Abrir"
-                detalhe="indicadores e relatórios"
-                para="/exposicao/painel"
-              />
             </div>
           )}
           {mostruario && <h2 className="titulo-grupo">Mostruário</h2>}
