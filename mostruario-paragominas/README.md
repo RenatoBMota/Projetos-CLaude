@@ -30,7 +30,8 @@ ou **Perda**). O estoque do depósito continua no ERP.
 - **Armazenado não exposto**: importação do estoque do Winthor (Excel),
   políticas de elegibilidade com regras E/OU e versões, prioridade por pontos,
   cruzamento com o Mostruário, conferência física com foto, solicitações de
-  exposição com prazo em dias úteis, painel e relatórios com filtros.
+  exposição com prazo em dias úteis, painel e relatórios com filtros, e a aba
+  "Estoque do grupo" (estoque em qualquer filial, inclusive o atacado, sem exposição).
 - **Inventário do Mostruário**: abertura por fornecedor, tamanho, tipo,
   departamento ou produto; contagem pelo celular com o mesmo produto em vários
   locais de exposição; no fechamento o contado passa a ser o Mostruário

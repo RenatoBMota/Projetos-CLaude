@@ -1172,3 +1172,118 @@ def relatorio(nome: str, formato: str = "json", inicio: date | None = None, fim:
         raise HTTPException(400, "Formato inválido")
     return StreamingResponse(io.BytesIO(conteudo), media_type=tipo,
                              headers={"Content-Disposition": f'attachment; filename="exposicao_{nome}_{fim:%Y%m%d}.{ext}"'})
+
+
+# ---------------------------------------------------------------------------
+# Estoque do grupo: produtos com estoque em qualquer filial (ex.: atacado que abastece
+# as lojas) e sem exposição — no grupo todo ou numa loja escolhida.
+# ---------------------------------------------------------------------------
+
+SQL_ESTOQUE_GRUPO = """
+    WITH ultima AS (SELECT filial_id, max(importacao_id) AS imp FROM estoque_posicoes GROUP BY filial_id)
+    SELECT e.produto_id, e.filial_id, f.codigo AS filial_codigo, f.nome AS filial, e.quantidade, e.unidade,
+           e.curva_abc, e.custo_unitario, e.ultima_entrada,
+           p.sku, p.descricao, p.departamento, p.fornecedor_id, p.unidade AS unidade_produto,
+           p.peca_largura_cm, p.peca_comprimento_cm, p.custo_referencia, fo.razao_social AS fornecedor
+    FROM estoque_posicoes e
+    JOIN ultima u ON u.filial_id = e.filial_id AND u.imp = e.importacao_id
+    JOIN produtos p ON p.id = e.produto_id
+    JOIN filiais f ON f.id = e.filial_id
+    LEFT JOIN fornecedores fo ON fo.id = p.fornecedor_id
+    WHERE e.quantidade > 0 AND p.ativo
+"""
+
+REL_GRUPO = Relatorio("Estoque do grupo sem exposição", [
+    ("sku", "SKU", "texto"), ("descricao", "Produto", "texto"), ("fornecedor", "Fornecedor", "texto"),
+    ("departamento", "Departamento", "texto"), ("tamanho", "Tamanho", "texto"), ("tipo_peca", "Tipo", "texto"),
+    ("curva_abc", "Curva", "texto"), ("estoque", "Estoque no grupo", "qtd"), ("unidade", "Unidade", "texto"),
+    ("valor", "Valor do estoque", "moeda"), ("onde_tem", "Onde tem estoque", "texto"),
+    ("exposto_em", "Exposto em", "texto"), ("ultima_entrada", "Última entrada", "data"),
+], "", usa_periodo=False)
+
+
+def _qtd_txt(v: Decimal) -> str:
+    return f"{v.normalize():f}".replace(".", ",")
+
+
+@router.get("/grupo")
+def estoque_grupo(loja_id: int | None = None, estoque_filial_id: int | None = None, busca: str = "",
+                  fornecedor_id: int | None = None, departamento: str = "", tamanho: str = "", tipo: str = "",
+                  curva: str = "", pagina: int = 1, limite: int = 50, formato: str = "json",
+                  usuario: dict = Depends(ver), conn: Connection = Depends(get_conn)):
+    """Sem loja: produtos sem exposição em nenhuma filial. Com loja: produtos não expostos naquela loja."""
+    if loja_id:
+        _filial_visivel(usuario, loja_id)
+    exposto: dict[int, dict[str, Decimal]] = {}
+    for r in conn.execute(
+            """SELECT v.produto_id, v.filial_id, f.codigo, sum(v.qtd_em_loja) AS q FROM vw_posicao_item v
+               JOIN filiais f ON f.id = v.filial_id WHERE v.qtd_em_loja > 0
+               GROUP BY v.produto_id, v.filial_id, f.codigo"""):
+        exposto.setdefault(r["produto_id"], {})[r["codigo"]] = r["q"]
+    loja_cod = None
+    if loja_id:
+        loja_cod = conn.execute("SELECT codigo FROM filiais WHERE id = %s", (loja_id,)).fetchone()
+        loja_cod = loja_cod and loja_cod["codigo"]
+
+    termo = busca.strip().lower()
+    produtos: dict[int, dict] = {}
+    for e in conn.execute(SQL_ESTOQUE_GRUPO).fetchall():
+        p = produtos.get(e["produto_id"])
+        if p is None:
+            p = produtos[e["produto_id"]] = {
+                "produto_id": e["produto_id"], "sku": e["sku"], "descricao": e["descricao"],
+                "fornecedor_id": e["fornecedor_id"], "fornecedor": e["fornecedor"],
+                "departamento": e["departamento"], "unidade": e["unidade"] or e["unidade_produto"],
+                **medidas.classificar(e["descricao"], e["peca_largura_cm"], e["peca_comprimento_cm"]),
+                "estoque": Decimal(0), "valor": Decimal(0), "curva_abc": None, "ultima_entrada": None,
+                "estoques": [], "custo_referencia": e["custo_referencia"]}
+        p["estoque"] += e["quantidade"]
+        custo = e["custo_unitario"] if e["custo_unitario"] is not None else e["custo_referencia"] or 0
+        p["valor"] += round(e["quantidade"] * custo, 2)
+        if e["curva_abc"] and (p["curva_abc"] is None or e["curva_abc"] < p["curva_abc"]):
+            p["curva_abc"] = e["curva_abc"]
+        if e["ultima_entrada"] and (p["ultima_entrada"] is None or e["ultima_entrada"] > p["ultima_entrada"]):
+            p["ultima_entrada"] = e["ultima_entrada"]
+        p["estoques"].append({"filial_id": e["filial_id"], "filial_codigo": e["filial_codigo"],
+                              "filial": e["filial"], "quantidade": e["quantidade"]})
+
+    def passa(p: dict) -> bool:
+        expo = exposto.get(p["produto_id"], {})
+        if (loja_cod and loja_cod in expo) or (not loja_id and expo):
+            return False
+        if estoque_filial_id and all(x["filial_id"] != estoque_filial_id for x in p["estoques"]):
+            return False
+        if termo and termo not in f"{p['sku']} {p['descricao']}".lower():
+            return False
+        if fornecedor_id and p["fornecedor_id"] != fornecedor_id:
+            return False
+        if departamento and (p["departamento"] or "") != departamento:
+            return False
+        if tamanho and (p["tamanho"] or "") != tamanho.upper().replace(" ", "").replace("×", "X"):
+            return False
+        if tipo and (p["tipo_peca"] or "") != tipo.upper():
+            return False
+        return not curva or (p["curva_abc"] or "") in curva.upper().split(",")
+
+    lista = sorted((p for p in produtos.values() if passa(p)), key=lambda p: (-p["valor"], p["sku"]))
+    for p in lista:
+        p["estoques"].sort(key=lambda x: -x["quantidade"])
+        p["onde_tem"] = " · ".join(f"{x['filial_codigo']}: {_qtd_txt(x['quantidade'])}" for x in p["estoques"])
+        expo = exposto.get(p["produto_id"], {})
+        p["exposto_em"] = " · ".join(f"{c}: {_qtd_txt(q)}" for c, q in sorted(expo.items())) or None
+        p["so_fora_da_loja"] = bool(loja_id) and all(x["filial_id"] != loja_id for x in p["estoques"])
+
+    if formato in ("xlsx", "csv"):
+        if formato == "xlsx":
+            conteudo, tipo_mime = _formatar_xlsx(REL_GRUPO, lista, None), \
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        else:
+            conteudo, tipo_mime = _formatar_csv(REL_GRUPO, lista), "text/csv; charset=utf-8"
+        return StreamingResponse(io.BytesIO(conteudo), media_type=tipo_mime, headers={
+            "Content-Disposition": f'attachment; filename="estoque_grupo_sem_exposicao_{date.today():%Y%m%d}.{formato}"'})
+    pagina, limite = max(1, pagina), min(max(1, limite), 200)
+    filiais_estoque = sorted({(x["filial_id"], x["filial_codigo"], x["filial"])
+                              for p in produtos.values() for x in p["estoques"]}, key=lambda x: x[1])
+    return {"total": len(lista), "valor_total": sum((p["valor"] for p in lista), Decimal(0)),
+            "itens": lista[(pagina - 1) * limite: pagina * limite],
+            "filiais_estoque": [{"id": i, "codigo": c, "nome": n} for i, c, n in filiais_estoque]}

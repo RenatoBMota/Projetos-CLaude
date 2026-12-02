@@ -1,5 +1,6 @@
 import {
   BarChart3,
+  Boxes,
   ClipboardCheck,
   FileSpreadsheet,
   PackageSearch,
@@ -10,10 +11,16 @@ import { useState } from "react";
 import { NavLink, Navigate, Route, Routes } from "react-router-dom";
 import { Cabecalho } from "../../componentes/ui";
 import { temPerfil, useSessao } from "../../sessao";
-import { FILTROS_VAZIOS, PERFIS_CONFERIR, PERFIS_CONFIGURAR, type Filtros } from "./comum";
+import {
+  FILTROS_VAZIOS,
+  PERFIS_CONFERIR,
+  PERFIS_CONFIGURAR,
+  type Filtros,
+} from "./comum";
 import { Conferencia } from "./Conferencia";
 import { ConfiguracaoExposicao } from "./ConfiguracaoExposicao";
 import { PainelExposicao } from "./PainelExposicao";
+import { Grupo } from "./Grupo";
 import { Produtos } from "./Produtos";
 import { RelatoriosExposicao } from "./RelatoriosExposicao";
 import { Solicitacoes } from "./Solicitacoes";
@@ -26,11 +33,24 @@ export function Exposicao() {
 
   const abas: [string, string, typeof BarChart3][] = [
     ["painel", "Painel", BarChart3],
-    ...(conferir ? ([["conferencia", "Conferência", ClipboardCheck]] as [string, string, typeof BarChart3][]) : []),
+    ...(conferir
+      ? ([["conferencia", "Conferência", ClipboardCheck]] as [
+          string,
+          string,
+          typeof BarChart3,
+        ][])
+      : []),
     ["solicitacoes", "Solicitações", Wrench],
     ["produtos", "Produtos", PackageSearch],
+    ["grupo", "Estoque do grupo", Boxes],
     ["relatorios", "Relatórios", FileSpreadsheet],
-    ...(configurar ? ([["configuracao", "Configuração", Settings2]] as [string, string, typeof BarChart3][]) : []),
+    ...(configurar
+      ? ([["configuracao", "Configuração", Settings2]] as [
+          string,
+          string,
+          typeof BarChart3,
+        ][])
+      : []),
   ];
 
   return (
@@ -51,8 +71,14 @@ export function Exposicao() {
         {conferir && <Route path="conferencia" element={<Conferencia />} />}
         <Route path="solicitacoes" element={<Solicitacoes />} />
         <Route path="produtos" element={<Produtos f={f} setF={setF} />} />
-        <Route path="relatorios" element={<RelatoriosExposicao f={f} setF={setF} />} />
-        {configurar && <Route path="configuracao/*" element={<ConfiguracaoExposicao />} />}
+        <Route path="grupo" element={<Grupo />} />
+        <Route
+          path="relatorios"
+          element={<RelatoriosExposicao f={f} setF={setF} />}
+        />
+        {configurar && (
+          <Route path="configuracao/*" element={<ConfiguracaoExposicao />} />
+        )}
         <Route path="*" element={<Navigate to="painel" replace />} />
       </Routes>
     </>

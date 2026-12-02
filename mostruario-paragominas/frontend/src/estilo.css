@@ -785,3 +785,4 @@ tr.linha-pendente td { background: var(--aviso-fundo); }
 .resultados-busca small { display: block; color: var(--sutil); font-size: 12px; margin-top: 2px; }
 .produto-escolhido { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; background: var(--superficie-2); border-radius: var(--raio-p); padding: 10px 12px; }
 .item-cartao.pendente { border-color: var(--aviso); background: var(--aviso-fundo); }
+@media (max-width: 860px) { .barra .filtro.largo { flex: 1 1 100%; width: 100%; } }

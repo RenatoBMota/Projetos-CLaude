@@ -316,6 +316,26 @@ responsável pela exposição, gestor de filial, consulta) vê apenas esse menu.
    prorrogar (com justificativa) ou cancelar. Só existe uma solicitação ativa
    por produto e filial. Não é criada requisição no Mostruário.
 
+### Estoque do grupo
+
+Aba **Estoque do grupo**. Mostra os produtos que têm estoque em **qualquer
+filial do grupo** e não estão expostos. Inclui o atacado, que compra com
+incentivo e depois abastece as lojas.
+
+- **Sem exposição em nenhuma loja** (padrão): produtos que não estão expostos
+  em lugar nenhum.
+- **Não exposto em <loja>**: produtos que faltam naquela loja. A coluna
+  **Exposto em** mostra se o produto está exposto em outra loja.
+- **Onde tem estoque** lista a quantidade por filial (ex.: "ATC: 300 ·
+  PGM: 20"). Quando a loja escolhida não tem estoque do produto, aparece
+  **sem estoque na loja**, sinal de que a amostra precisa vir por transferência.
+- Filtros: estoque em uma filial específica, tamanho, tipo, curva,
+  departamento, fornecedor e busca. Exporta para Excel e CSV.
+
+Para o atacado aparecer, cadastre-o como filial (ex.: código ATC) e inclua as
+linhas dele na planilha de estoque do Winthor. A aba usa a última importação
+de cada filial.
+
 ### Painel e relatórios
 
 - **Painel**: % exposto (expostos ÷ validados; pendentes de conferência não
