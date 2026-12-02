@@ -14,6 +14,8 @@ from psycopg import Connection
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field, model_validator
 
+from . import medidas
+
 CAMPOS: dict[str, tuple[str, str]] = {
     "curva_abc": ("texto", "Curva ABC"),
     "estoque": ("numero", "Estoque disponível"),
@@ -22,6 +24,9 @@ CAMPOS: dict[str, tuple[str, str]] = {
     "area_exposicao_m2": ("numero", "Área de exposição (m²)"),
     "fornecedor_id": ("id", "Fornecedor"),
     "departamento": ("texto", "Departamento"),
+    "tamanho": ("texto", "Tamanho da peça (cm)"),
+    "tipo_peca": ("texto", "Tipo da peça (A, B, C)"),
+    "maior_lado_cm": ("numero", "Maior lado da peça (cm)"),
     "sku": ("texto", "SKU"),
 }
 
@@ -81,7 +86,8 @@ class Regras(BaseModel):
 
 def _comparar(atual, operador: str, valor, tipo: str) -> bool:
     if tipo == "texto":
-        norm = lambda x: str(x).strip().upper()  # noqa: E731
+        # sem espaços e com vírgula decimal: "46 x 46" = "46X46", "59.5X59.5" = "59,5X59,5"
+        norm = lambda x: "".join(str(x).upper().replace("×", "X").replace(".", ",").split())  # noqa: E731
         atual = None if atual is None else norm(atual)
         valor = [norm(x) for x in valor] if isinstance(valor, list) else norm(valor)
     elif atual is not None:
@@ -190,7 +196,8 @@ def politicas_da_filial(conn: Connection, filial_id: int) -> list[dict]:
 
 SQL_ESTOQUE = """
     SELECT e.produto_id, e.quantidade, e.unidade, e.curva_abc, e.custo_unitario, e.ultima_entrada,
-           p.sku, p.ativo, p.fornecedor_id, p.departamento, p.area_exposicao_m2
+           p.sku, p.ativo, p.fornecedor_id, p.departamento, p.area_exposicao_m2,
+           p.descricao, p.peca_largura_cm, p.peca_comprimento_cm
     FROM estoque_posicoes e JOIN produtos p ON p.id = e.produto_id
     WHERE e.filial_id = %(filial)s
       AND e.importacao_id = (SELECT max(importacao_id) FROM estoque_posicoes WHERE filial_id = %(filial)s)
@@ -210,7 +217,8 @@ def processar(conn: Connection, filial_id: int, usuario_id: int | None, importac
         if not e["ativo"] or e["quantidade"] is None or e["quantidade"] <= 0:
             continue  # inativo não gera oportunidade; sem estoque não está armazenado
         valor = round(e["quantidade"] * e["custo_unitario"], 2) if e["custo_unitario"] is not None else None
-        linha = {**e, "estoque": e["quantidade"], "valor_estoque": valor,
+        linha = {**e, **medidas.classificar(e["descricao"], e["peca_largura_cm"], e["peca_comprimento_cm"]),
+                 "estoque": e["quantidade"], "valor_estoque": valor,
                  "ultima_entrada_dias": (hoje - e["ultima_entrada"]).days if e["ultima_entrada"] else None}
         for pol in politicas:
             motivo = elegivel(linha, pol)

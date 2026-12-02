@@ -38,6 +38,24 @@ def test_regras_e_ou():
     assert motor.elegivel(_linha(sku="X-9"), POLITICA) is None
 
 
+def test_tamanho_e_tipo_pela_descricao():
+    from app import medidas
+    assert medidas.classificar("TECNOG 10X10A IV BR10020 PRETO 1,44") == {
+        "tamanho": "10X10", "tipo_peca": "A", "maior_lado_cm": 10}
+    c = medidas.classificar("CERBRAS 46X46C IPANEMA BG 2,30")
+    assert (c["tamanho"], c["tipo_peca"]) == ("46X46", "C")
+    assert medidas.classificar("PORCELANATO 60X60 POLIDO 1,44")["tipo_peca"] is None
+    assert medidas.classificar("BACIA DECA")["tamanho"] is None
+    assert medidas.classificar("X 33X46B", 60, 120)["tamanho"] == "60X120"  # medida cadastrada prevalece
+    pol = {"nome": "Grandes tipo A", "incluir_skus": [], "excluir_skus": [], "regras": {"grupos": [
+        {"condicoes": [{"campo": "tamanho", "operador": "incluir", "valor": ["46 x 46", "60x60"]},
+                       {"campo": "tipo_peca", "operador": "igual", "valor": "c"}]},
+        {"condicoes": [{"campo": "maior_lado_cm", "operador": "maior_igual", "valor": 90}]}]}}
+    assert motor.elegivel(_linha(**medidas.classificar("CERBRAS 46X46C IPANEMA")), pol)
+    assert motor.elegivel(_linha(**medidas.classificar("CERBRAS 46X46A IPANEMA")), pol) is None
+    assert motor.elegivel(_linha(**medidas.classificar("ELIANE 90X90A")), pol)
+
+
 def test_validacao_das_condicoes():
     with pytest.raises(ValueError):
         motor.Condicao(campo="estoque", operador="entre", valor=[1])
@@ -189,11 +207,20 @@ def test_conferencia_e_solicitacao(modulo, tmp_path, monkeypatch):
     k = modulo
     _importar(k, k["planilha"])
 
-    # exposto → confirmado (com foto opcional)
-    r = _conferir(k, "P2", "exposto", fotos=FOTO, local="Corredor 3")
+    # exposto → pede requisitante e quantidade e lança no Mostruário já aprovado e expedido
+    assert _conferir(k, "P2", "exposto", quantidade="3").status_code == 400          # sem nome
+    assert _conferir(k, "P2", "exposto", requisitante_nome="Ana").status_code == 400  # sem quantidade
+    r = _conferir(k, "P2", "exposto", fotos=FOTO, local="Corredor 3", requisitante_nome="Ana Promotora",
+                  quantidade="2,5")
     assert r.status_code == 201, r.text
     assert r.json()["fotos"] == 1
-    assert _itens(k)[("PGM", "P2")]["situacao"] == "exposto_confirmado"
+    req = r.json()["requisicao"]
+    assert _itens(k)[("PGM", "P2")]["situacao"] == "exposto_mostruario"
+    det = k["c"].get(f"/api/solicitacoes/{req['id']}", headers=k["admin"]).json()
+    assert det["protocolo"] == req["protocolo"] and det["status"] == "em_exposicao"
+    assert det["solicitante_nome"] == "Ana Promotora"
+    assert {a["etapa"]: a["decisao"] for a in det["aprovacoes"]} == {"comercial": "aprovada", "logistica": "aprovada"}
+    assert float(det["itens"][0]["qtd_em_loja"]) == 2.5
 
     # não aplicável exige justificativa e aprovação
     assert _conferir(k, "N1", "nao_aplicavel").status_code == 400
@@ -235,7 +262,11 @@ def test_conferencia_e_solicitacao(modulo, tmp_path, monkeypatch):
                        data={"local": "Ilha 2"}).status_code == 400
     r = k["c"].post(f"/api/exposicao/solicitacoes/{sid}/concluir", headers=k["resp"], data={"local": "Ilha 2"},
                     files=FOTO)
+    assert r.status_code == 400  # sem requisitante e quantidade
+    r = k["c"].post(f"/api/exposicao/solicitacoes/{sid}/concluir", headers=k["resp"],
+                    data={"local": "Ilha 2", "requisitante_nome": "Edu", "quantidade": "4"}, files=FOTO)
     assert r.status_code == 200, r.text
+    assert r.json()["requisicao"]["protocolo"]
     det = k["c"].get(f"/api/exposicao/solicitacoes/{sid}", headers=k["gf"]).json()
     assert det["status"] == "exposto" and det["acoes"] == []
     assert [e["tipo"] for e in det["eventos"]] == ["abertura", "inicio", "prorrogacao", "conclusao"]
@@ -244,7 +275,7 @@ def test_conferencia_e_solicitacao(modulo, tmp_path, monkeypatch):
     assert foto.status_code == 200 and foto.content.startswith(b"\xff\xd8")
     assert k["c"].get(f"/api/exposicao/evidencias/{det['evidencias'][0]['id']}",
                       headers=k["conf_bel"]).status_code == 404
-    assert _itens(k)[("PGM", "P1")]["situacao"] == "exposto_confirmado"
+    assert _itens(k)[("PGM", "P1")]["situacao"] == "exposto_mostruario"
 
     # divergência: estava exposto e não está mais
     r = _conferir(k, "P2", "nao_exposto")
@@ -253,7 +284,7 @@ def test_conferencia_e_solicitacao(modulo, tmp_path, monkeypatch):
     # painel e resumo
     p = k["c"].get("/api/exposicao/painel", headers=k["gf"]).json()
     ind = p["indicadores"]
-    assert ind["elegiveis"] == 3 and ind["expostos_confirmados"] == 1 and ind["nao_expostos"] == 1
+    assert ind["elegiveis"] == 3 and ind["expostos_mostruario"] == 1 and ind["nao_expostos"] == 1
     assert ind["pct_exposto"] == round(1 / 3, 4)
     assert p["solicitacoes"]["concluidas"] == 1 and p["divergencias"] == 1
     assert k["c"].get("/api/exposicao/resumo", headers=k["conf"]).json()["filas"] == {"conferir": 0}
@@ -271,18 +302,29 @@ def test_conferencia_e_solicitacao(modulo, tmp_path, monkeypatch):
 def test_revalidacao_e_cancelamento(modulo):
     k = modulo
     _importar(k, k["planilha"])
-    assert _conferir(k, "P2", "exposto").status_code == 201
+    # confirmação antiga (sem amostra no Mostruário) vence e volta para revalidar
+    p2 = _itens(k)[("PGM", "P2")]
     with psycopg.connect(_url(BANCO)) as conn:
-        conn.execute("UPDATE exposicao_conferencias SET criado_em = now() - interval '120 days'")
+        conn.execute("""INSERT INTO exposicao_conferencias (filial_id, produto_id, resultado, usuario_id, criado_em)
+                        VALUES (%s, %s, 'exposto', 1, now() - interval '120 days')""",
+                     (p2["filial_id"], p2["produto_id"]))
     item = _itens(k)[("PGM", "P2")]
     assert item["situacao"] == "pendente_conferencia" and item["revalidacao"] is True
 
-    sol = _conferir(k, "N1", "nao_exposto").json()["solicitacao"]
+    # peças convertidas em m² pela medida da descrição ("Piso Novo 60x60" = 0,36 m²/peça)
+    r = _conferir(k, "N1", "exposto", requisitante_nome="Bia", pecas="5")
+    assert r.status_code == 201, r.text
+    det = k["c"].get(f"/api/solicitacoes/{r.json()['requisicao']['id']}", headers=k["admin"]).json()
+    assert float(det["itens"][0]["qtd_em_loja"]) == 1.8
+    with psycopg.connect(_url(BANCO)) as conn:  # devolve a amostra para testar o cancelamento abaixo
+        conn.execute("DELETE FROM exposicao_conferencias WHERE produto_id = %s AND resultado = 'exposto'",
+                     (_itens(k)[("PGM", "N1")]["produto_id"],))
+    sol = _conferir(k, "P1", "nao_exposto").json()["solicitacao"]
     assert k["c"].post(f"/api/exposicao/solicitacoes/{sol['id']}/cancelar", headers=k["gf"],
                        json={"justificativa": ""}).status_code == 422
     assert k["c"].post(f"/api/exposicao/solicitacoes/{sol['id']}/cancelar", headers=k["gf"],
                        json={"justificativa": "Produto sem espaço"}).status_code == 200
-    assert _itens(k)[("PGM", "N1")]["situacao"] == "pendente_conferencia"
+    assert _itens(k)[("PGM", "P1")]["situacao"] == "pendente_conferencia"
 
 
 def test_parametros_e_feriados(modulo):

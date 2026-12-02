@@ -15,7 +15,7 @@ from psycopg import Connection, errors
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field, ValidationError
 
-from .. import config, motor_exposicao as motor
+from .. import config, medidas, motor_exposicao as motor
 from ..db import auditar, get_conn
 from ..seguranca import exigir_perfil, filiais_permitidas, pode_ver_filial, tem_perfil
 from .anexos import TIPOS
@@ -368,9 +368,11 @@ def importar_estoque(arquivo: UploadFile, data_referencia: date | None = Form(No
         classificacao = {"departamento": v["departamento"], "fornecedor_id": fornecedores.get(cod)}
         if v["sku"].upper() not in produtos:
             produtos[v["sku"].upper()] = conn.execute(
-                """INSERT INTO produtos (sku, descricao, unidade, custo_referencia, departamento, fornecedor_id)
-                   VALUES (%s, %s, %s, %s, %s, %s) RETURNING id""",
-                (v["sku"], v["descricao"], v["unidade"] or "PC", v["custo_unitario"] or 0, *classificacao.values()),
+                """INSERT INTO produtos (sku, descricao, unidade, custo_referencia, departamento, fornecedor_id,
+                                         peca_largura_cm, peca_comprimento_cm, m2_caixa)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id""",
+                (v["sku"], v["descricao"], v["unidade"] or "PC", v["custo_unitario"] or 0, *classificacao.values(),
+                 *medidas.extrair(v["descricao"])),
             ).fetchone()["id"]
         elif any(classificacao.values()):
             conn.execute(
@@ -409,7 +411,7 @@ def listar_importacoes(_: dict = Depends(ver), conn: Connection = Depends(get_co
 # ---------------------------------------------------------------------------
 
 BASE_ITENS = """
-    SELECT v.*, p.sku, p.descricao, p.departamento, p.fornecedor_id,
+    SELECT v.*, p.sku, p.descricao, p.departamento, p.fornecedor_id, p.area_peca_m2, p.unidade AS unidade_produto,
            fo.razao_social AS fornecedor, f.codigo AS filial_codigo, f.nome AS filial,
            CASE v.prioridade WHEN 'critica' THEN 1 WHEN 'alta' THEN 2 WHEN 'media' THEN 3 ELSE 4 END AS ordem_prioridade
     FROM vw_exposicao_situacao v
@@ -592,10 +594,63 @@ def _abrir_solicitacao(conn: Connection, usuario: dict, item: dict, conferencia_
     return sol
 
 
+def _lancar_no_mostruario(conn: Connection, usuario: dict, filial_id: int, produto_id: int, nome: str,
+                          pecas: Decimal | None, quantidade: Decimal | None, conferencia_id: int, origem: str) -> dict:
+    """Produto confirmado exposto na loja: registra no Mostruário como requisição já aprovada e
+    expedida (a peça já está lá). Assim a conferência atualiza a base de exposição."""
+    nome = " ".join((nome or "").split())
+    if len(nome) < 2:
+        raise HTTPException(400, "Informe o nome de quem está confirmando (requisitante)")
+    p = conn.execute("SELECT sku, custo_referencia, area_peca_m2 FROM produtos WHERE id = %s",
+                     (produto_id,)).fetchone()
+    if pecas is not None and pecas > 0:
+        if not p["area_peca_m2"]:
+            raise HTTPException(400, f"{p['sku']}: produto sem medida da peça; informe a quantidade")
+        quantidade = round(pecas * Decimal(p["area_peca_m2"]), 3)
+    else:
+        pecas = None
+    if quantidade is None or quantidade <= 0:
+        raise HTTPException(400, "Informe a quantidade exposta na loja")
+    sid = conn.execute(
+        """INSERT INTO solicitacoes (filial_id, requisitante_id, solicitante_nome, finalidade, status, enviado_em)
+           VALUES (%s, %s, %s, %s, 'aguardando_expedicao', now()) RETURNING id""",
+        (filial_id, usuario["id"], nome, f"Já exposto na loja — {origem}")).fetchone()["id"]
+    item = conn.execute(
+        """INSERT INTO itens_solicitacao (solicitacao_id, produto_id, quantidade_solicitada, quantidade_pecas,
+                                          custo_referencia, observacao)
+           VALUES (%s, %s, %s, %s, %s, %s) RETURNING id""",
+        (sid, produto_id, quantidade, pecas, p["custo_referencia"], f"Registrado pela {origem}")).fetchone()["id"]
+    for etapa in ("comercial", "logistica"):
+        conn.execute(
+            """INSERT INTO aprovacoes (solicitacao_id, etapa, decisao, aprovador_id, observacao)
+               VALUES (%s, %s, 'aprovada', %s, %s)""",
+            (sid, etapa, usuario["id"], f"Aprovação automática: produto já estava exposto ({origem})"))
+    conn.execute(
+        """INSERT INTO movimentacoes (item_id, tipo, quantidade, observacao, usuario_id, chave_idempotencia)
+           VALUES (%s, 'expedicao', %s, %s, %s, %s)""",
+        (item, quantidade, f"Já estava na loja — {origem}", usuario["id"], f"exposicao:{conferencia_id}"))
+    conn.execute("UPDATE solicitacoes SET status = 'em_exposicao' WHERE id = %s", (sid,))
+    conn.execute("UPDATE exposicao_conferencias SET requisicao_id = %s WHERE id = %s", (sid, conferencia_id))
+    auditar(conn, usuario["id"], "solicitacoes", sid, "criar",
+            depois={"status": "em_exposicao", "solicitante": nome, "origem": origem, "conferencia_id": conferencia_id})
+    return conn.execute("SELECT id, protocolo FROM solicitacoes WHERE id = %s", (sid,)).fetchone()
+
+
+def _decimal(texto: str, rotulo: str) -> Decimal | None:
+    texto = (texto or "").strip().replace(",", ".")
+    if not texto:
+        return None
+    try:
+        return Decimal(texto)
+    except InvalidOperation:
+        raise HTTPException(400, f"{rotulo} inválida")
+
+
 @router.post("/conferencias", status_code=201)
 def registrar_conferencia(filial_id: int = Form(...), produto_id: int = Form(...),
                           resultado: Literal["exposto", "nao_exposto", "nao_localizado", "nao_aplicavel"] = Form(...),
                           local: str = Form(""), observacao: str = Form(""),
+                          requisitante_nome: str = Form(""), pecas: str = Form(""), quantidade: str = Form(""),
                           fotos: list[UploadFile] = File(default=[]), usuario: dict = Depends(conferir),
                           conn: Connection = Depends(get_conn)):
     _filial_visivel(usuario, filial_id)
@@ -624,6 +679,10 @@ def registrar_conferencia(filial_id: int = Form(...), produto_id: int = Form(...
     try:
         conf["fotos"] = _salvar_fotos(conn, usuario, fotos, gravados, conferencia_id=conf["id"])
         conf["solicitacao"] = _abrir_solicitacao(conn, usuario, item, conf["id"]) if resultado == "nao_exposto" else None
+        conf["requisicao"] = _lancar_no_mostruario(
+            conn, usuario, filial_id, produto_id, requisitante_nome, _decimal(pecas, "Quantidade de peças"),
+            _decimal(quantidade, "Quantidade"), conf["id"], "conferência do Armazenado não exposto",
+        ) if resultado == "exposto" else None
         auditar(conn, usuario["id"], "exposicao_conferencias", conf["id"], "conferir",
                 depois={"filial_id": filial_id, "produto_id": produto_id, "resultado": resultado,
                         "divergencia": divergencia})
@@ -675,7 +734,7 @@ def decidir_nao_aplicavel(cid: int, dados: DecisaoIn, usuario: dict = Depends(ap
 # ---------------------------------------------------------------------------
 
 BASE_SOLICITACOES = """
-    SELECT s.*, p.sku, p.descricao, p.departamento, f.nome AS filial, f.codigo AS filial_codigo,
+    SELECT s.*, p.sku, p.descricao, p.departamento, p.area_peca_m2, p.unidade AS unidade_produto, f.nome AS filial, f.codigo AS filial_codigo,
            fo.razao_social AS fornecedor, r.nome AS responsavel,
            (s.status IN ('aguardando_exposicao', 'em_execucao') AND s.prazo < current_date) AS atrasada,
            CASE WHEN s.status IN ('aguardando_exposicao', 'em_execucao') THEN s.prazo - current_date END AS dias_para_prazo,
@@ -860,6 +919,7 @@ def cancelar(sid: int, dados: CancelarIn, usuario: dict = Depends(aprovar), conn
 
 @router.post("/solicitacoes/{sid}/concluir")
 def concluir(sid: int, local: str = Form(""), observacao: str = Form(""), fotos: list[UploadFile] = File(default=[]),
+             requisitante_nome: str = Form(""), pecas: str = Form(""), quantidade: str = Form(""),
              usuario: dict = Depends(executar), conn: Connection = Depends(get_conn)):
     """Encerramento exige responsável, data e confirmação (com foto conforme parâmetro)."""
     s = _solicitacao(conn, usuario, sid, travar=True)
@@ -874,17 +934,21 @@ def concluir(sid: int, local: str = Form(""), observacao: str = Form(""), fotos:
             (s["filial_id"], s["produto_id"], s["avaliacao_id"], local.strip() or None,
              observacao.strip() or f"Conclusão da solicitação {s['numero']}", usuario["id"])).fetchone()
         _salvar_fotos(conn, usuario, fotos, gravados, conferencia_id=conf["id"], solicitacao_id=sid)
+        requisicao = _lancar_no_mostruario(
+            conn, usuario, s["filial_id"], s["produto_id"], requisitante_nome, _decimal(pecas, "Quantidade de peças"),
+            _decimal(quantidade, "Quantidade"), conf["id"], f"solicitação de exposição {s['numero']}")
         conn.execute(
             """UPDATE exposicao_solicitacoes SET status = 'exposto', concluida_em = now(), concluida_por = %s,
                       responsavel_id = COALESCE(responsavel_id, %s), observacao = %s WHERE id = %s""",
             (usuario["id"], usuario["id"], observacao.strip() or None, sid))
         _evento(conn, sid, "conclusao", usuario, "Exposição concluída" + (f" — {local.strip()}" if local.strip() else ""),
                 observacao.strip() or None)
-        auditar(conn, usuario["id"], "exposicao_solicitacoes", sid, "concluir", depois={"local": local})
+        auditar(conn, usuario["id"], "exposicao_solicitacoes", sid, "concluir",
+                depois={"local": local, "requisicao_id": requisicao["id"]})
     except Exception:
         _limpar_arquivos(gravados)
         raise
-    return {"ok": True}
+    return {"ok": True, "requisicao": requisicao}
 
 
 @router.get("/responsaveis")

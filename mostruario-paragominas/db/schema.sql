@@ -708,3 +708,6 @@ INSERT INTO motivos (tipo, descricao, exige_observacao) VALUES
     ('estorno', 'Outro', true);
 
 COMMIT;
+
+-- Conferência "está exposto" lança no Mostruário (mesmo conteúdo da migração 006)
+ALTER TABLE exposicao_conferencias ADD COLUMN IF NOT EXISTS requisicao_id bigint REFERENCES solicitacoes(id);

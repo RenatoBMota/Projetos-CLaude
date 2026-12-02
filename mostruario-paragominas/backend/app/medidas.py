@@ -33,6 +33,29 @@ def extrair(descricao: str | None) -> tuple[Decimal | None, Decimal | None, Deci
     return largura, comprimento, caixa
 
 
+_TAMANHO_TIPO = re.compile(r"(\d+(?:[.,]\d+)?)\s*[xX×]\s*(\d+(?:[.,]\d+)?)([A-Za-z])?(?![A-Za-z0-9])")
+
+
+def _cm(v) -> str:
+    texto = format(Decimal(v).normalize(), "f")
+    return texto.replace(".", ",")
+
+
+def classificar(descricao: str | None, largura=None, comprimento=None) -> dict:
+    """Tamanho e tipo da peça pelo nome. Ex.: "CERBRAS 46X46C IPANEMA BG 2,30" →
+    tamanho "46X46", tipo "C", maior lado 46 cm. Medidas cadastradas à mão prevalecem."""
+    m = _TAMANHO_TIPO.search(descricao or "")
+    tipo = m.group(3).upper() if m and m.group(3) else None
+    if not (largura and comprimento) and m:
+        a, b = _num(m.group(1)), _num(m.group(2))
+        if a and b and 1 <= a <= 400 and 1 <= b <= 400:
+            largura, comprimento = a, b
+    if not (largura and comprimento):
+        return {"tamanho": None, "tipo_peca": tipo, "maior_lado_cm": None}
+    return {"tamanho": f"{_cm(largura)}X{_cm(comprimento)}", "tipo_peca": tipo,
+            "maior_lado_cm": max(Decimal(largura), Decimal(comprimento))}
+
+
 def pecas_por_caixa(largura, comprimento, caixa) -> int | None:
     if not (largura and comprimento and caixa):
         return None

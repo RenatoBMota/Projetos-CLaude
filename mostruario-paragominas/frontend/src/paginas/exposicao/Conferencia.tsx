@@ -17,6 +17,9 @@ import {
   useAtrasado,
   type Filtros,
   type Item,
+  anexarMostruario,
+  CamposMostruario,
+  type DadosMostruario,
 } from "./comum";
 
 type Fila = "conferir" | "revalidar" | "nao_localizado" | "aprovacoes";
@@ -181,6 +184,7 @@ function ModalConferir({
   const [local, setLocal] = useState("");
   const [observacao, setObservacao] = useState("");
   const [fotos, setFotos] = useState<File[]>([]);
+  const [mostruario, setMostruario] = useState<DadosMostruario>({ nome: "", quantidade: "" });
   const [modoFoto, setModoFoto] = useState("opcional");
   const [erro, setErro] = useState("");
   const [enviando, setEnviando] = useState(false);
@@ -202,10 +206,14 @@ function ModalConferir({
     form.append("resultado", resultado);
     form.append("local", local);
     form.append("observacao", observacao);
+    if (resultado === "exposto") {
+      const problema = anexarMostruario(form, mostruario, !!item.area_peca_m2);
+      if (problema) return setErro(problema);
+    }
     fotos.forEach((f) => form.append("fotos", f));
     setEnviando(true);
     try {
-      const r = await api<{ solicitacao: { numero: string; prazo: string } | null }>("/api/exposicao/conferencias", {
+      const r = await api<{ solicitacao: { numero: string; prazo: string } | null; requisicao: { protocolo: string } | null }>("/api/exposicao/conferencias", {
         method: "POST",
         body: form,
       });
@@ -213,7 +221,9 @@ function ModalConferir({
         tipo: "ok",
         texto: r.solicitacao
           ? `Solicitação ${r.solicitacao.numero} aberta — prazo ${data(r.solicitacao.prazo + "T12:00")}.`
-          : resultado === "nao_aplicavel"
+          : r.requisicao
+            ? `Lançado no Mostruário: requisição ${r.requisicao.protocolo}.`
+            : resultado === "nao_aplicavel"
             ? "Enviado para aprovação."
             : "Conferência registrada.",
       });
@@ -248,6 +258,9 @@ function ModalConferir({
         </div>
         {resultado === "nao_exposto" && (
           <p className="nota">Será aberta uma solicitação de exposição com prazo pela prioridade ({PRIORIDADES[item.prioridade]?.rotulo}).</p>
+        )}
+        {resultado === "exposto" && (
+          <CamposMostruario d={mostruario} setD={setMostruario} areaPeca={item.area_peca_m2} unidade={item.unidade_produto} />
         )}
         {resultado === "nao_localizado" && <p className="nota">Registra uma ocorrência; o produto não é tratado como "não exposto".</p>}
         <label>

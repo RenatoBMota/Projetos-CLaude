@@ -225,7 +225,11 @@ responsável pela exposição, gestor de filial, consulta) vê apenas esse menu.
 2. **Políticas** (Configuração › Políticas) — dizem quais produtos devem estar
    expostos. Dentro de um grupo todas as condições valem juntas (**E**); entre
    grupos basta um (**OU**). Exemplo: "curva A ou B **e** estoque acima de 10"
-   **ou** "valor do estoque a partir de R$ 20.000". Dá para forçar ou excluir
+   **ou** "valor do estoque a partir de R$ 20.000". O **tamanho** e o **tipo**
+   da peça são lidos do nome do produto: em "CERBRAS 46X46C IPANEMA BG 2,30" o
+   tamanho é **46X46** e o tipo é **C**. Dá para filtrar por tamanho ("é um de
+   46X46, 60X60"), por tipo ("é um de A, B") e pelo maior lado da peça em cm
+   ("maior ou igual a 90"). Dá para forçar ou excluir
    SKUs. Uma política de filial substitui as globais naquela filial. Cada
    alteração gera uma nova versão (botão **Versões**). Depois de mudar
    políticas ou parâmetros, use **Reaplicar políticas** (aba Estoque).
@@ -235,12 +239,18 @@ responsável pela exposição, gestor de filial, consulta) vê apenas esse menu.
 4. **Conferência** — o conferente responde na loja: **Está exposto**, **Não
    está exposto**, **Não localizado** ou **Não aplicável** (precisa de
    justificativa e aprovação do gestor de filial). A foto é obrigatória,
-   opcional ou dispensada conforme a configuração. A confirmação de "exposto"
-   vale pelo prazo configurado (padrão 90 dias); depois o produto volta para
-   **Revalidar**.
+   opcional ou dispensada conforme a configuração.
+   Em **Está exposto**, informe **quem está confirmando** (requisitante) e a
+   **quantidade de peças** (o sistema converte em m² pela medida da peça). O
+   produto entra no **Mostruário** como uma requisição normal, já aprovada e
+   expedida, porque a peça já está na loja. Assim a conferência atualiza a
+   base de exposição. Uma confirmação sem amostra no Mostruário (ou depois de
+   devolvida) vale pelo prazo configurado (padrão 90 dias); depois o produto
+   volta para **Revalidar**.
 5. **Não está exposto** abre uma **solicitação de exposição** (EXP-2026-00001…)
    com prazo em dias úteis pela prioridade (feriados cadastrados não contam).
-   O responsável **inicia** e **conclui** com foto; o gestor pode atribuir,
+   O responsável **inicia** e **conclui** com foto, informando também o
+   requisitante e a quantidade, e o produto entra no Mostruário; o gestor pode atribuir,
    prorrogar (com justificativa) ou cancelar. Só existe uma solicitação ativa
    por produto e filial. Não é criada requisição no Mostruário.
 

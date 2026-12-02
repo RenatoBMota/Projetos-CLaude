@@ -760,3 +760,5 @@ a.botao.icone:hover { background: var(--superficie-3); color: var(--texto); }
   .condicao > button { grid-column: 2; justify-self: end; }
   .grade-3 { grid-template-columns: 1fr 1fr; }
 }
+.lancar-mostruario { border: 1px solid var(--borda); border-radius: var(--raio); padding: 10px 12px 12px; margin: 0; display: flex; flex-direction: column; gap: 10px; background: var(--ok-fundo); }
+.lancar-mostruario legend { font-size: 12.5px; font-weight: 650; color: var(--ok); padding: 0 4px; }

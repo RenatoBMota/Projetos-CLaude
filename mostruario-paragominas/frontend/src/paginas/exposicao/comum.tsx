@@ -72,6 +72,8 @@ export interface Item {
   conferido_em: string | null;
   ultima_conferencia: string | null;
   qtd_mostruario: number | null;
+  area_peca_m2: number | null;
+  unidade_produto: string | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -254,3 +256,69 @@ export const prazoTexto = (dias: number | null | undefined) => {
   if (dias === 0) return "vence hoje";
   return `${dias} ${dias === 1 ? "dia" : "dias"} para o prazo`;
 };
+
+// ---------------------------------------------------------------------------
+// Lançamento no Mostruário ao confirmar que o produto está exposto
+// ---------------------------------------------------------------------------
+
+export interface DadosMostruario {
+  nome: string;
+  quantidade: string;
+}
+
+/** Valida e grava no FormData; devolve a mensagem de erro, se houver. */
+export function anexarMostruario(form: FormData, d: DadosMostruario, porPeca: boolean): string | null {
+  if (d.nome.trim().length < 2) return "Informe o nome de quem está confirmando (requisitante)";
+  const n = Number(d.quantidade.replace(",", "."));
+  if (!(n > 0)) return porPeca ? "Informe a quantidade de peças expostas" : "Informe a quantidade exposta";
+  form.append("requisitante_nome", d.nome.trim());
+  form.append(porPeca ? "pecas" : "quantidade", String(n));
+  return null;
+}
+
+export function CamposMostruario({
+  d,
+  setD,
+  areaPeca,
+  unidade,
+}: {
+  d: DadosMostruario;
+  setD: (d: DadosMostruario) => void;
+  areaPeca: number | null;
+  unidade: string | null;
+}) {
+  const [nomes, setNomes] = useState<string[]>([]);
+  useEffect(() => {
+    api<{ nome: string }[]>(`/api/solicitacoes/solicitantes?busca=${encodeURIComponent(d.nome)}`)
+      .then((r) => setNomes(r.map((x) => x.nome)))
+      .catch(() => {});
+  }, [d.nome]);
+  const n = Number(d.quantidade.replace(",", "."));
+  const area = areaPeca ? Number(areaPeca) : null;
+  return (
+    <fieldset className="lancar-mostruario">
+      <legend>Lançar no Mostruário</legend>
+      <p className="nota" style={{ margin: 0 }}>
+        Entra como requisição já aprovada e expedida, porque a peça já está na loja.
+      </p>
+      <label>
+        Quem está confirmando (requisitante) *
+        <input list="nomes-requisitantes" value={d.nome} onChange={(e) => setD({ ...d, nome: e.target.value })} autoComplete="off" />
+        <datalist id="nomes-requisitantes">
+          {nomes.map((x) => (
+            <option key={x} value={x} />
+          ))}
+        </datalist>
+      </label>
+      <label>
+        {area ? "Quantidade de peças expostas *" : `Quantidade exposta${unidade ? ` (${unidade})` : ""} *`}
+        <input inputMode="decimal" value={d.quantidade} onChange={(e) => setD({ ...d, quantidade: e.target.value })} />
+        {area && n > 0 && (
+          <small className="sutil">
+            = {(n * area).toLocaleString("pt-BR", { maximumFractionDigits: 3 })} m² ({area.toLocaleString("pt-BR", { maximumFractionDigits: 4 })} m² por peça)
+          </small>
+        )}
+      </label>
+    </fieldset>
+  );
+}

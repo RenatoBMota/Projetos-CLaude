@@ -18,10 +18,12 @@ import { useVersao } from "../../componentes/atualizacao";
 import { Modal } from "../../componentes/Modal";
 import { Carregando, useToast, Vazio } from "../../componentes/ui";
 import { data, dataHora, qtd, useFiliais } from "../../formato";
-import { Foto, PRIORIDADES, prazoTexto, Selo, STATUS_SOLICITACAO, useAtrasado } from "./comum";
+import { Foto, PRIORIDADES, prazoTexto, Selo, STATUS_SOLICITACAO, useAtrasado, anexarMostruario, CamposMostruario, type DadosMostruario } from "./comum";
 
 interface Solicitacao {
   id: number;
+  area_peca_m2: number | null;
+  unidade_produto: string | null;
   numero: string;
   filial_id: number;
   filial: string;
@@ -427,7 +429,8 @@ interface PropsAcao {
 }
 
 function Concluir({ s, aoVoltar, aoConcluir }: PropsAcao) {
-  const { erro, setErro, enviando, executar } = useAcao(aoConcluir, "Exposição concluída.");
+  const { erro, setErro, enviando, executar } = useAcao(aoConcluir, "Exposição concluída e lançada no Mostruário.");
+  const [mostruario, setMostruario] = useState<DadosMostruario>({ nome: "", quantidade: "" });
   const [local, setLocal] = useState("");
   const [observacao, setObservacao] = useState("");
   const [fotos, setFotos] = useState<File[]>([]);
@@ -448,10 +451,13 @@ function Concluir({ s, aoVoltar, aoConcluir }: PropsAcao) {
         const form = new FormData();
         form.append("local", local);
         form.append("observacao", observacao);
+        const problema = anexarMostruario(form, mostruario, !!s.area_peca_m2);
+        if (problema) return setErro(problema);
         fotos.forEach((f) => form.append("fotos", f));
         executar(`/api/exposicao/solicitacoes/${s.id}/concluir`, form);
       }}
     >
+      <CamposMostruario d={mostruario} setD={setMostruario} areaPeca={s.area_peca_m2} unidade={s.unidade_produto} />
       <label>
         Onde ficou exposto
         <input value={local} onChange={(e) => setLocal(e.target.value)} placeholder="Ex.: ilha 2, painel central" />

@@ -696,19 +696,27 @@ function ValorCondicao({
     );
   }
   if (c.operador === "incluir" || c.operador === "excluir")
-    return <ListaValores valor={c.valor} aoMudar={aoMudar} />;
+    return <ListaValores key={`${c.campo}-${c.operador}`} valor={c.valor} aoMudar={aoMudar} exemplo={EXEMPLOS[c.campo]} />;
   if (tipo === "numero")
     return <input type="number" step="any" value={String(c.valor ?? "")} onChange={(e) => aoMudar(Number(e.target.value))} aria-label="Valor" />;
   return <input value={String(c.valor ?? "")} onChange={(e) => aoMudar(e.target.value)} aria-label="Valor" />;
 }
 
 /** Lista separada por vírgula, mantendo o texto enquanto a pessoa digita. */
-function ListaValores({ valor, aoMudar }: { valor: unknown; aoMudar: (v: string[]) => void }) {
+const EXEMPLOS: Record<string, string> = {
+  tamanho: "Ex.: 46X46, 60X60",
+  tipo_peca: "Ex.: A, B",
+  curva_abc: "Ex.: A, B",
+  departamento: "Ex.: Revestimentos",
+  sku: "Ex.: 12345, 67890",
+};
+
+function ListaValores({ valor, aoMudar, exemplo }: { valor: unknown; aoMudar: (v: string[]) => void; exemplo?: string }) {
   const [texto, setTexto] = useState(listaTexto(valor));
   return (
     <input
       value={texto}
-      placeholder="Ex.: A, B"
+      placeholder={exemplo ?? "Separe por vírgula"}
       aria-label="Valores"
       onChange={(e) => {
         setTexto(e.target.value);
