@@ -207,6 +207,68 @@ corporativo (vê todas). Para bloquear alguém, edite e desmarque **Ativo**.
 
 ---
 
+## Inventário do Mostruário
+
+Serve para acertar o que está exposto na loja. O que for contado **substitui**
+o saldo do Mostruário, com a justificativa "Inventário INV-…". Menu
+**Inventário**.
+
+**Quem faz o quê**
+
+- **Conferente**: lança contagens.
+- **Depósito, gestor de filial, gestor e administrador**: lançam contagens
+  e também abrem, fecham e cancelam inventários.
+
+### Abrir
+
+1. Clique em **Abrir inventário** e escolha a filial.
+2. Defina o escopo com os filtros: **fornecedor**, **tamanho** (ex.: 60X60),
+   **tipo** (A, B, C), **departamento** e/ou **produtos** específicos.
+   - Dentro de um mesmo filtro, vale qualquer um dos valores marcados.
+   - Entre filtros diferentes, o produto precisa atender a todos.
+   - Sem nenhum filtro, entram todos os produtos.
+3. A prévia mostra quantos produtos entram e o saldo atual do Mostruário.
+
+Um produto só pode estar em **um inventário aberto por filial**. Se os escopos
+se sobrepõem, o sistema avisa.
+
+### Contar
+
+1. Em **Lançar contagem**, busque o produto pelo SKU ou pela descrição.
+2. Informe a quantidade. Se o produto tem medida da peça, você pode lançar em
+   peças e o sistema converte para m².
+3. **O mesmo produto pode ser lançado mais de uma vez**, uma vez para cada
+   local de exposição (ex.: "Painel entrada", "Ambiente banheiro"). Quando o
+   produto já tem um lançamento, o local passa a ser obrigatório.
+4. Para corrigir ou excluir um lançamento, use o lápis ao lado dele.
+
+A tabela **Sistema x contado** mostra a diferença de cada produto. Os filtros
+são: todos, com diferença, não contados e local pendente.
+
+### Fechar
+
+O inventário só fecha quando:
+
+- existe ao menos uma contagem;
+- todo produto lançado mais de uma vez tem os lançamentos em **locais
+  diferentes e preenchidos**. As pendências aparecem na tela de fechamento.
+
+Ao fechar:
+
+- **Falta** (contado menor que o sistema): a diferença é baixada das
+  requisições mais antigas como perda, com motivo "Ajuste de inventário".
+- **Sobra** (contado maior que o sistema): a diferença entra no Mostruário
+  como uma requisição já aprovada e expedida, com os locais na observação.
+- **Produto do escopo que não foi contado** é considerado zero e é baixado.
+  Por isso, conte tudo antes de fechar. A tela avisa quantos não foram
+  contados.
+
+Depois de fechado, o inventário mostra o resultado por produto e o link da
+requisição de sobras. **Cancelar** (com justificativa) encerra o inventário
+sem mexer no Mostruário.
+
+---
+
 ## Armazenado não exposto
 
 Mostra os produtos que **têm estoque mas não estão expostos** na loja. Menu

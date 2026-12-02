@@ -9,7 +9,7 @@ from psycopg import errors
 from pydantic import ValidationError
 
 from . import config, db, medidas, migracoes
-from .rotas import anexos, atualizacoes, auth, cadastros, exposicao, relatorios, solicitacoes, usuarios
+from .rotas import anexos, atualizacoes, auth, cadastros, exposicao, inventario, relatorios, solicitacoes, usuarios
 
 
 @asynccontextmanager
@@ -34,6 +34,7 @@ app.include_router(relatorios.router)
 app.include_router(anexos.router)
 app.include_router(atualizacoes.router)
 app.include_router(exposicao.router)
+app.include_router(inventario.router)
 
 
 @app.exception_handler(ValidationError)

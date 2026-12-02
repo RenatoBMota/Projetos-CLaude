@@ -2,6 +2,7 @@ import {
   BarChart3,
   ClipboardList,
   Bell,
+  ClipboardCheck,
   Download,
   Home,
   KeyRound,
@@ -20,7 +21,7 @@ import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useRegisterSW } from "virtual:pwa-register/react";
 import { api } from "../api";
-import { PERFIS_EXPOSICAO, PERFIS_MOSTRUARIO, PERFIS_RELATORIOS, PERFIS_REQUISITANTE, temPerfil, useSessao } from "../sessao";
+import { PERFIS_EXPOSICAO, PERFIS_INVENTARIO, PERFIS_MOSTRUARIO, PERFIS_RELATORIOS, PERFIS_REQUISITANTE, temPerfil, useSessao } from "../sessao";
 import { marcarIcone, notificar, useVersao } from "./atualizacao";
 import { Modal } from "./Modal";
 import { iniciais, useInstalar, useOnline, useTema, useToast } from "./ui";
@@ -83,6 +84,7 @@ export function Layout() {
   const toast = useToast();
   const mostruario = temPerfil(usuario, ...PERFIS_MOSTRUARIO);
   const exposicao = temPerfil(usuario, ...PERFIS_EXPOSICAO);
+  const inventario = temPerfil(usuario, ...PERFIS_INVENTARIO);
   const pendencias = usePendencias(
     mostruario ? "/api/solicitacoes/resumo" : null,
     (r) => soma(r, "comercial", "logistica", "expedicao"),
@@ -144,6 +146,11 @@ export function Layout() {
                 <Store size={18} /> Em exposição
               </NavLink>
             </>
+          )}
+          {inventario && (
+            <NavLink to="/inventario">
+              <ClipboardCheck size={18} /> Inventário
+            </NavLink>
           )}
           {exposicao && (
             <NavLink to="/exposicao">
@@ -249,6 +256,11 @@ export function Layout() {
       {mais && (
         <Modal titulo={usuario?.nome ?? "Menu"} aoFechar={() => setMais(false)}>
           <div className="folha-mais">
+            {inventario && (
+              <NavLink to="/inventario">
+                <ClipboardCheck size={20} /> Inventário
+              </NavLink>
+            )}
             {exposicao && (
               <NavLink to="/exposicao">
                 <Warehouse size={20} /> Armazenado não exposto

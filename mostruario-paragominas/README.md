@@ -31,6 +31,11 @@ ou **Perda**). O estoque do depósito continua no ERP.
   políticas de elegibilidade com regras E/OU e versões, prioridade por pontos,
   cruzamento com o Mostruário, conferência física com foto, solicitações de
   exposição com prazo em dias úteis, painel e relatórios com filtros.
+- **Inventário do Mostruário**: abertura por fornecedor, tamanho, tipo,
+  departamento ou produto; contagem pelo celular com o mesmo produto em vários
+  locais de exposição; no fechamento o contado passa a ser o Mostruário
+  (faltas baixadas como "Ajuste de inventário", sobras lançadas como
+  requisição já aprovada).
 - **Aplicativo (PWA)**: instalável no celular e no computador, modo escuro,
   menu inferior no celular, aviso de nova versão, funciona com conexão instável.
 - **Painel gerencial**: gráficos de evolução mensal, destino das devoluções,

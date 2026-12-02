@@ -18,6 +18,7 @@ def versao(_: dict = Depends(usuario_atual), conn: Connection = Depends(get_conn
                   (SELECT COALESCE(max(id), 0) FROM aprovacoes) AS p,
                   (SELECT COALESCE(max(id), 0) FROM anexos) AS x,
                   (SELECT COALESCE(max(id), 0) FROM exposicao_eventos) AS e,
-                  (SELECT COALESCE(max(id), 0) FROM exposicao_conferencias) AS c"""
+                  (SELECT COALESCE(max(id), 0) FROM exposicao_conferencias) AS c,
+                  (SELECT COALESCE(max(id), 0) FROM inventario_contagens) AS i"""
     ).fetchone()
-    return {"versao": f"{r['a']}.{r['m']}.{r['j']}.{r['p']}.{r['x']}.{r['e']}.{r['c']}"}
+    return {"versao": f"{r['a']}.{r['m']}.{r['j']}.{r['p']}.{r['x']}.{r['e']}.{r['c']}.{r['i']}"}

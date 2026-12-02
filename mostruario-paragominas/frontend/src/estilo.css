@@ -762,3 +762,26 @@ a.botao.icone:hover { background: var(--superficie-3); color: var(--texto); }
 }
 .lancar-mostruario { border: 1px solid var(--borda); border-radius: var(--raio); padding: 10px 12px 12px; margin: 0; display: flex; flex-direction: column; gap: 10px; background: var(--ok-fundo); }
 .lancar-mostruario legend { font-size: 12.5px; font-weight: 650; color: var(--ok); padding: 0 4px; }
+
+/* =========================================================================
+   Inventário
+   ========================================================================= */
+.chips { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
+.chip { min-height: 32px; padding: 4px 12px; border-radius: 999px; font-size: 13px; font-weight: 500; gap: 4px; }
+.chip.ativo { background: var(--primaria-suave); border-color: var(--primaria); color: var(--primaria-texto); font-weight: 600; }
+.filtro-chips { width: 100%; margin-bottom: 4px; }
+.aviso-escopo { display: flex; flex-direction: column; gap: 2px; background: var(--aviso-fundo); color: var(--texto-2); border-radius: var(--raio-p); padding: 10px 12px; font-size: 13.5px; }
+.aviso-escopo b { color: var(--aviso); }
+.texto-ok { color: var(--ok); }
+tr.linha-pendente td { background: var(--aviso-fundo); }
+.lancamentos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.lancamentos li { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.lancamentos button.icone { min-height: 28px; width: 28px; }
+.lancar-inventario { position: relative; }
+.busca-produto { position: relative; }
+.resultados-busca { list-style: none; margin: 6px 0 0; padding: 0; border: 1px solid var(--borda); border-radius: var(--raio-p); max-height: 320px; overflow-y: auto; background: var(--superficie); }
+.resultados-busca li + li { border-top: 1px solid var(--borda); }
+.resultados-busca button { width: 100%; justify-content: flex-start; text-align: left; border: 0; border-radius: 0; display: block; padding: 10px 12px; min-height: 0; font-weight: 450; }
+.resultados-busca small { display: block; color: var(--sutil); font-size: 12px; margin-top: 2px; }
+.produto-escolhido { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; background: var(--superficie-2); border-radius: var(--raio-p); padding: 10px 12px; }
+.item-cartao.pendente { border-color: var(--aviso); background: var(--aviso-fundo); }

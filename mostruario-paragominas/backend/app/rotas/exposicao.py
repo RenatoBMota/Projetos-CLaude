@@ -15,7 +15,7 @@ from psycopg import Connection, errors
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field, ValidationError
 
-from .. import config, medidas, motor_exposicao as motor
+from .. import config, medidas, mostruario_direto as direto, motor_exposicao as motor
 from ..db import auditar, get_conn
 from ..seguranca import exigir_perfil, filiais_permitidas, pode_ver_filial, tem_perfil
 from .anexos import TIPOS
@@ -601,39 +601,18 @@ def _lancar_no_mostruario(conn: Connection, usuario: dict, filial_id: int, produ
     nome = " ".join((nome or "").split())
     if len(nome) < 2:
         raise HTTPException(400, "Informe o nome de quem está confirmando (requisitante)")
-    p = conn.execute("SELECT sku, custo_referencia, area_peca_m2 FROM produtos WHERE id = %s",
-                     (produto_id,)).fetchone()
-    if pecas is not None and pecas > 0:
-        if not p["area_peca_m2"]:
-            raise HTTPException(400, f"{p['sku']}: produto sem medida da peça; informe a quantidade")
-        quantidade = round(pecas * Decimal(p["area_peca_m2"]), 3)
-    else:
-        pecas = None
-    if quantidade is None or quantidade <= 0:
-        raise HTTPException(400, "Informe a quantidade exposta na loja")
-    sid = conn.execute(
-        """INSERT INTO solicitacoes (filial_id, requisitante_id, solicitante_nome, finalidade, status, enviado_em)
-           VALUES (%s, %s, %s, %s, 'aguardando_expedicao', now()) RETURNING id""",
-        (filial_id, usuario["id"], nome, f"Já exposto na loja — {origem}")).fetchone()["id"]
-    item = conn.execute(
-        """INSERT INTO itens_solicitacao (solicitacao_id, produto_id, quantidade_solicitada, quantidade_pecas,
-                                          custo_referencia, observacao)
-           VALUES (%s, %s, %s, %s, %s, %s) RETURNING id""",
-        (sid, produto_id, quantidade, pecas, p["custo_referencia"], f"Registrado pela {origem}")).fetchone()["id"]
-    for etapa in ("comercial", "logistica"):
-        conn.execute(
-            """INSERT INTO aprovacoes (solicitacao_id, etapa, decisao, aprovador_id, observacao)
-               VALUES (%s, %s, 'aprovada', %s, %s)""",
-            (sid, etapa, usuario["id"], f"Aprovação automática: produto já estava exposto ({origem})"))
-    conn.execute(
-        """INSERT INTO movimentacoes (item_id, tipo, quantidade, observacao, usuario_id, chave_idempotencia)
-           VALUES (%s, 'expedicao', %s, %s, %s, %s)""",
-        (item, quantidade, f"Já estava na loja — {origem}", usuario["id"], f"exposicao:{conferencia_id}"))
-    conn.execute("UPDATE solicitacoes SET status = 'em_exposicao' WHERE id = %s", (sid,))
-    conn.execute("UPDATE exposicao_conferencias SET requisicao_id = %s WHERE id = %s", (sid, conferencia_id))
-    auditar(conn, usuario["id"], "solicitacoes", sid, "criar",
-            depois={"status": "em_exposicao", "solicitante": nome, "origem": origem, "conferencia_id": conferencia_id})
-    return conn.execute("SELECT id, protocolo FROM solicitacoes WHERE id = %s", (sid,)).fetchone()
+    try:
+        quantidade, pecas = direto.quantidade_em_m2(conn, produto_id, pecas, quantidade)
+    except HTTPException as e:
+        if e.detail == "Informe a quantidade":
+            raise HTTPException(400, "Informe a quantidade exposta na loja")
+        raise
+    req = direto.registrar_ja_exposto(
+        conn, usuario, filial_id, [{"produto_id": produto_id, "quantidade": quantidade, "pecas": pecas,
+                                    "observacao": f"Registrado pela {origem}"}],
+        nome, f"Já exposto na loja — {origem}", f"exposicao:{conferencia_id}")
+    conn.execute("UPDATE exposicao_conferencias SET requisicao_id = %s WHERE id = %s", (req["id"], conferencia_id))
+    return req
 
 
 def _decimal(texto: str, rotulo: str) -> Decimal | None:
