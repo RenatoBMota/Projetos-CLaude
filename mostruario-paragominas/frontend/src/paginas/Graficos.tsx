@@ -80,6 +80,49 @@ function Dica({
 
 const eixo = { tickLine: false, axisLine: false } as const;
 
+/** Largura da coluna de nomes: menor no celular para sobrar espaço às barras. */
+const larguraNomes = (desktop: number) => (typeof window !== "undefined" && window.innerWidth < 600 ? Math.round(desktop * 0.62) : desktop);
+
+/** Com um item só, um gráfico não compara nada: mostra o número direto. */
+function ValorUnico({ nome, valor, nota }: { nome: string; valor: string; nota?: string }) {
+  return (
+    <div className="grafico-numeros">
+      <div>
+        <small>{nome}</small>
+        <b>{valor}</b>
+      </div>
+      {nota && <p className="sutil">{nota}</p>}
+    </div>
+  );
+}
+
+/** Rótulo do eixo em até duas linhas, sem cortar o nome no meio. */
+function RotuloEixo({ x, y, payload, largura }: { x?: number; y?: number; payload?: { value: string }; largura: number }) {
+  const texto = String(payload?.value ?? "");
+  const max = Math.floor(largura / 6.6);
+  const linhas: string[] = [];
+  let atual = "";
+  for (const p of texto.split(" ")) {
+    if ((atual + " " + p).trim().length > max && atual) {
+      linhas.push(atual);
+      atual = p;
+    } else atual = (atual + " " + p).trim();
+  }
+  if (atual) linhas.push(atual);
+  const mostradas = linhas.slice(0, 2);
+  if (linhas.length > 2) mostradas[1] = mostradas[1].slice(0, max - 1) + "…";
+  return (
+    <text x={x} y={y} textAnchor="end" fontSize={12} fill="currentColor" className="rotulo-eixo">
+      <title>{texto}</title>
+      {mostradas.map((l, i) => (
+        <tspan key={i} x={x} dx={-6} dy={i === 0 ? (mostradas.length > 1 ? -3 : 4) : 13}>
+          {l}
+        </tspan>
+      ))}
+    </text>
+  );
+}
+
 // ---------------------------------------------------------------------------
 
 export interface Mes {
@@ -160,7 +203,7 @@ export function GraficoDestino({ dados }: { dados: DestinoFilial[] }) {
         <BarChart data={linhas} layout="vertical" barCategoryGap="30%" margin={{ top: 4, right: 12, left: 4, bottom: 0 }}>
           <CartesianGrid horizontal={false} stroke={c.grade} />
           <XAxis type="number" domain={[0, 100]} tickFormatter={(v) => `${v}%`} {...eixo} />
-          <YAxis type="category" dataKey="filial" width={110} {...eixo} />
+          <YAxis type="category" dataKey="filial" width={larguraNomes(130)} interval={0} {...eixo} tick={<RotuloEixo largura={larguraNomes(130) - 6} />} />
           <Tooltip cursor={{ fill: c["superficie-3"], opacity: 0.6 }} content={<Dica formato={pct} />} />
           <Legend iconType="square" iconSize={10} wrapperStyle={{ fontSize: 12.5 }} />
           <Bar dataKey="Estoque" stackId="d" fill={c["serie-3"]} stroke={c.superficie} strokeWidth={2} />
@@ -183,6 +226,15 @@ export function GraficoIdade({ dados }: { dados: Faixa[] }) {
   const c = useCores();
   const tons = [c["seq-1"], c["seq-2"], c["seq-3"], c["seq-4"], c["seq-5"]];
   const linhas = dados.map((d) => ({ faixa: d.faixa, Valor: Number(d.valor), itens: d.itens }));
+  const comValor = linhas.filter((l) => l.Valor > 0);
+  if (comValor.length === 1)
+    return (
+      <ValorUnico
+        nome={`Todas as amostras estão na faixa ${comValor[0].faixa}`}
+        valor={moeda(comValor[0].Valor)}
+        nota={`${comValor[0].itens} item(ns). A distribuição por idade aparece quando houver amostras em mais de uma faixa.`}
+      />
+    );
   return (
     <div className="grafico">
       <ResponsiveContainer>
@@ -235,14 +287,16 @@ export function GraficoRanking({
 }) {
   const c = useCores();
   const linhas = dados.map((d) => ({ nome: String(d[rotulo]), [nomeValor]: Number(d[valor]) }));
-  const curto = (s: string) => (s.length > 20 ? s.slice(0, 19) + "…" : s);
+  if (linhas.length === 1)
+    return <ValorUnico nome={linhas[0].nome} valor={formato(linhas[0][nomeValor] as number)} nota="Único item no período — o ranking aparece a partir de dois." />;
+  const contagem = formato !== moeda;
   return (
-    <div className="grafico" style={{ height: Math.max(140, 40 + linhas.length * 34) }}>
+    <div className="grafico" style={{ height: Math.max(140, 40 + linhas.length * 40) }}>
       <ResponsiveContainer>
         <BarChart data={linhas} layout="vertical" barCategoryGap="24%" margin={{ top: 0, right: 12, left: 4, bottom: 0 }}>
           <CartesianGrid horizontal={false} stroke={c.grade} />
-          <XAxis type="number" tickFormatter={formato === moeda ? moedaCurta : (v) => qtd(v)} {...eixo} />
-          <YAxis type="category" dataKey="nome" width={140} tickFormatter={curto} {...eixo} tick={{ fontSize: 12 }} interval={0} />
+          <XAxis type="number" allowDecimals={!contagem} tickFormatter={contagem ? (v) => qtd(v) : moedaCurta} {...eixo} />
+          <YAxis type="category" dataKey="nome" width={larguraNomes(190)} {...eixo} tick={<RotuloEixo largura={larguraNomes(190) - 6} />} interval={0} />
           <Tooltip cursor={{ fill: c["superficie-3"], opacity: 0.6 }} content={<Dica formato={formato} />} />
           <Bar dataKey={nomeValor} fill={c["serie-1"]} radius={[0, 4, 4, 0]} maxBarSize={22} />
         </BarChart>
@@ -275,14 +329,13 @@ export function GraficoSituacao({ dados, rotulo = (g: string) => g }: { dados: G
     Pendentes: Number(d.pendentes),
     Outros: Number(d.outros),
   }));
-  const curto = (s: string) => (s.length > 18 ? s.slice(0, 17) + "…" : s);
   return (
     <div className="grafico" style={{ height: Math.max(170, 80 + linhas.length * 40) }}>
       <ResponsiveContainer>
         <BarChart data={linhas} layout="vertical" barCategoryGap="28%" margin={{ top: 4, right: 12, left: 4, bottom: 0 }}>
           <CartesianGrid horizontal={false} stroke={c.grade} />
           <XAxis type="number" allowDecimals={false} {...eixo} />
-          <YAxis type="category" dataKey="grupo" width={120} tickFormatter={curto} interval={0} {...eixo} tick={{ fontSize: 12 }} />
+          <YAxis type="category" dataKey="grupo" width={larguraNomes(150)} interval={0} {...eixo} tick={<RotuloEixo largura={larguraNomes(150) - 6} />} />
           <Tooltip cursor={{ fill: c["superficie-3"], opacity: 0.6 }} content={<Dica formato={(v) => String(v)} />} />
           <Legend iconType="square" iconSize={10} wrapperStyle={{ fontSize: 12.5 }} />
           <Bar dataKey="Expostos" stackId="s" fill={c["serie-3"]} stroke={c.superficie} strokeWidth={2} />
@@ -300,14 +353,13 @@ export function GraficoMetragem({ dados }: { dados: GrupoSituacao[] }) {
   const c = useCores();
   const linhas = dados.map((d) => ({ grupo: d.grupo, Potencial: Number(d.m2_potencial), Exposta: Number(d.m2_exposto) }));
   const m2 = (v: number) => `${qtd(v)} m²`;
-  const curto = (s: string) => (s.length > 18 ? s.slice(0, 17) + "…" : s);
   return (
     <div className="grafico" style={{ height: Math.max(170, 80 + linhas.length * 46) }}>
       <ResponsiveContainer>
         <BarChart data={linhas} layout="vertical" barGap={2} barCategoryGap="26%" margin={{ top: 4, right: 12, left: 4, bottom: 0 }}>
           <CartesianGrid horizontal={false} stroke={c.grade} />
           <XAxis type="number" tickFormatter={(v) => qtd(v)} {...eixo} />
-          <YAxis type="category" dataKey="grupo" width={120} tickFormatter={curto} interval={0} {...eixo} tick={{ fontSize: 12 }} />
+          <YAxis type="category" dataKey="grupo" width={larguraNomes(150)} interval={0} {...eixo} tick={<RotuloEixo largura={larguraNomes(150) - 6} />} />
           <Tooltip cursor={{ fill: c["superficie-3"], opacity: 0.6 }} content={<Dica formato={m2} />} />
           <Legend iconType="square" iconSize={10} wrapperStyle={{ fontSize: 12.5 }} />
           <Bar dataKey="Potencial" name="m² potencial" fill={c["serie-1"]} radius={[0, 4, 4, 0]} maxBarSize={16} />

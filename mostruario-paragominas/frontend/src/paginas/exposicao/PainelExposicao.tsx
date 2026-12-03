@@ -116,14 +116,18 @@ function Conteudo({ p }: { p: Painel }) {
           icone={ClipboardCheck}
           rotulo="Pendentes de conferência"
           valor={i.pendentes}
-          detalhe={`${i.revalidacao} para revalidar · ${i.nao_localizados} não localizado(s)`}
+          detalhe={
+            [i.revalidacao ? `${i.revalidacao} para revalidar` : "", i.nao_localizados ? `${i.nao_localizados} não localizado(s)` : ""]
+              .filter(Boolean)
+              .join(" · ") || "nenhum para revalidar"
+          }
           para="/exposicao/conferencia"
         />
         <Indicador
           icone={Wrench}
           rotulo="Solicitações abertas"
           valor={s.abertas}
-          detalhe={`${s.atrasadas ? `${s.atrasadas} atrasada(s)` : "nenhuma atrasada"}${s.dias_medios == null ? "" : ` · expor leva ${qtd(s.dias_medios)} dias`}`}
+          detalhe={`${s.atrasadas ? `${s.atrasadas} atrasada(s)` : "nenhuma atrasada"}${s.dias_medios == null ? "" : Number(s.dias_medios) < 1 ? " · expor leva menos de 1 dia" : ` · expor leva ${qtd(s.dias_medios)} ${Number(s.dias_medios) < 2 ? "dia" : "dias"}`}`}
           para="/exposicao/solicitacoes"
         />
       </div>

@@ -881,6 +881,7 @@ a.link-produto:hover { color: var(--primaria-texto); }
   table.tabela-ficha td:not(:first-child)::before { content: attr(data-r) ": "; color: var(--sutil); font-weight: 450; }
   table.tabela-ficha td.quebra { flex: 1 1 100%; }
   table.tabela-ficha td small { font-weight: 450; }
+  table.tabela-ficha td.sem-valor { display: none; }
   table.tabela-ficha td:has(> .selo)::before, table.tabela-ficha td[data-r=""]::before { content: none; }
 }
 
@@ -904,3 +905,9 @@ a.link-produto:hover { color: var(--primaria-texto); }
 .grafico-numeros p { flex: 1 1 100%; margin: 0; font-size: 12.5px; }
 .grafico-vazio { padding: 24px 4px; margin: 0; }
 .indicador b.sem-dado { font-size: 17px; font-weight: 550; color: var(--sutil); padding: 6px 0 3px; }
+/* Abas: no computador quebram linha em vez de esconder a última; no celular rolam com sombra de "tem mais" */
+@media (min-width: 861px) { .abas { flex-wrap: wrap; overflow: visible; } .abas a { padding: 10px 12px; } }
+@media (max-width: 860px) {
+  .abas { mask-image: linear-gradient(to right, #000 92%, transparent); -webkit-mask-image: linear-gradient(to right, #000 92%, transparent); }
+}
+.grafico .rotulo-eixo { color: var(--sutil); }

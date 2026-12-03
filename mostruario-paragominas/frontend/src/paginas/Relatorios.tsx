@@ -86,6 +86,7 @@ const consulta = (f: Filtros, extra: Record<string, string> = {}) => {
 const horas = (h: number | null | undefined) => {
   if (h == null) return "—";
   const n = Number(h);
+  if (n < 1) return n * 60 < 1 ? "< 1 min" : `${Math.round(n * 60)} min`;
   return n < 48
     ? `${n.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} h`
     : `${(n / 24).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} dias`;
@@ -172,10 +173,10 @@ function RelatoriosMostruario() {
     ["painel", "Painel gerencial", BarChart3],
     ["exposicao", "Em exposição", Store],
     ["descarte", "Descarte e perda", Trash2],
-    ["reintegrado", "Reintegrado ao estoque", FileSpreadsheet],
+    ["reintegrado", "Reintegrado", FileSpreadsheet],
     ["movimentacoes", "Movimentações", Activity],
     ["requisicoes", "Requisições", ClipboardList],
-    ["pendentes", "Aprovações pendentes", Hourglass],
+    ["pendentes", "Aprovações", Hourglass],
   ];
 
   return (
@@ -403,7 +404,9 @@ function Painel({ f }: { f: Filtros }) {
           valor={
             d.em_exposicao.idade_media_dias == null
               ? "—"
-              : `${qtd(d.em_exposicao.idade_media_dias)} dias`
+              : Number(d.em_exposicao.idade_media_dias) < 1
+                ? "menos de 1 dia"
+                : `${qtd(d.em_exposicao.idade_media_dias)} ${Number(d.em_exposicao.idade_media_dias) < 2 ? "dia" : "dias"}`
           }
           detalhe={
             d.permanencia_media_dias == null
@@ -427,13 +430,13 @@ function Painel({ f }: { f: Filtros }) {
           icone={Recycle}
           rotulo="Reaproveitamento"
           valor={pct(d.taxa_reaproveitamento)}
-          detalhe={`${qtd(d.qtd_estoque)} unid. voltaram ao estoque`}
+          detalhe={d.taxa_reaproveitamento == null ? "nenhuma devolução no período" : `${qtd(d.qtd_estoque)} unid. voltaram ao estoque`}
         />
         <Indicador
           icone={PackageX}
           rotulo="Descarte + perda"
-          valor={moeda(Number(d.valor_descarte) + Number(d.valor_perda))}
-          detalhe={`descarte ${pct(d.taxa_descarte)} · perda ${pct(d.taxa_perda)}`}
+          valor={d.taxa_descarte == null ? "—" : moeda(Number(d.valor_descarte) + Number(d.valor_perda))}
+          detalhe={d.taxa_descarte == null ? "nenhuma devolução no período" : `descarte ${pct(d.taxa_descarte)} · perda ${pct(d.taxa_perda)}`}
         />
         <Indicador
           icone={Timer}
@@ -445,13 +448,21 @@ function Painel({ f }: { f: Filtros }) {
               : Number(d.horas_aprovacao_comercial ?? 0) +
                   Number(d.horas_aprovacao_logistica ?? 0),
           )}
-          detalhe={`comercial ${horas(d.horas_aprovacao_comercial)} · logística ${horas(d.horas_aprovacao_logistica)}`}
+          detalhe={
+            d.horas_aprovacao_comercial == null && d.horas_aprovacao_logistica == null
+              ? "nenhuma aprovação no período"
+              : `comercial ${horas(d.horas_aprovacao_comercial)} · logística ${horas(d.horas_aprovacao_logistica)}`
+          }
         />
         <Indicador
           icone={Boxes}
           rotulo="Pendências agora"
           valor={d.pendentes_aprovacao + d.pendentes_expedicao}
-          detalhe={`${d.pendentes_aprovacao} em aprovação · ${d.pendentes_expedicao} a expedir · expedição em ${horas(d.horas_ate_expedicao)}`}
+          detalhe={
+            d.pendentes_aprovacao + d.pendentes_expedicao === 0
+              ? `nada parado${d.horas_ate_expedicao == null ? "" : ` · expedição em ${horas(d.horas_ate_expedicao)}`}`
+              : `${d.pendentes_aprovacao} em aprovação · ${d.pendentes_expedicao} a expedir${d.horas_ate_expedicao == null ? "" : ` · expedição em ${horas(d.horas_ate_expedicao)}`}`
+          }
         />
       </div>
 

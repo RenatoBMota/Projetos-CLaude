@@ -53,7 +53,7 @@ export function Amostras() {
       <div className="indicadores">
         <Indicador icone={Wallet} rotulo="Valor em exposição" valor={moeda(valor)} />
         <Indicador icone={Boxes} rotulo="Quantidade" valor={qtd(quantidade)} detalhe={`${lista?.length ?? 0} itens`} />
-        <Indicador icone={CalendarClock} rotulo="Idade média" valor={`${idadeMedia} dias`} detalhe="desde a expedição" />
+        <Indicador icone={CalendarClock} rotulo="Idade média" valor={!lista?.length ? "—" : idadeMedia < 1 ? "menos de 1 dia" : `${idadeMedia} ${idadeMedia === 1 ? "dia" : "dias"}`} detalhe="desde a expedição" />
       </div>
       <div className="barra">
         <div className="campo-icone busca">

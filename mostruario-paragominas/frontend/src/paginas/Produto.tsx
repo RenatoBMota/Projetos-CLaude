@@ -78,6 +78,7 @@ export function Produto() {
   const p = f.produto;
   const pedir = temPerfil(usuario, ...PERFIS_REQUISITANTE) && p.ativo;
   const verReq = temPerfil(usuario, ...PERFIS_MOSTRUARIO);
+  const comSolicitacao = f.armazenado.some((a) => a.solicitacao_numero);
   const medida = [p.tamanho, p.tipo_peca].filter(Boolean).join(" · ");
   const totalExposto = somar(f.exposicao);
   const totalEstoque = somar(f.estoque);
@@ -189,8 +190,8 @@ export function Produto() {
                     <td className="num" data-r="Saldo">
                       {qtd(e.quantidade)} {e.unidade}
                     </td>
-                    <td data-r="Curva">{e.curva_abc ?? "—"}</td>
-                    <td data-r="Última entrada">{data(e.ultima_entrada)}</td>
+                    <td data-r="Curva" className={e.curva_abc ? "" : "sem-valor"}>{e.curva_abc ?? "—"}</td>
+                    <td data-r="Última entrada" className={e.ultima_entrada ? "" : "sem-valor"}>{data(e.ultima_entrada)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -213,7 +214,7 @@ export function Produto() {
                   <th>Prioridade</th>
                   <th>Motivo</th>
                   <th>Última conferência</th>
-                  <th>Solicitação</th>
+                  {comSolicitacao && <th>Solicitação</th>}
                 </tr>
               </thead>
               <tbody>
@@ -223,8 +224,8 @@ export function Produto() {
                     <td data-r="Situação">
                       <Selo mapa={SITUACOES} valor={a.situacao} />
                     </td>
-                    <td data-r="Prioridade">{a.prioridade ? <Selo mapa={PRIORIDADES} valor={a.prioridade} /> : "—"}</td>
-                    <td className="quebra" data-r="Motivo">{a.motivo ?? "—"}</td>
+                    <td data-r="Prioridade" className={a.prioridade ? "" : "sem-valor"}>{a.prioridade ? <Selo mapa={PRIORIDADES} valor={a.prioridade} /> : "—"}</td>
+                    <td className={a.motivo ? "quebra" : "sem-valor"} data-r="Motivo">{a.motivo ?? "—"}</td>
                     <td data-r="Última conferência">
                       {a.ultima_conferencia ? (
                         <>
@@ -235,7 +236,11 @@ export function Produto() {
                         <span className="sutil">Nunca</span>
                       )}
                     </td>
-                    <td data-r="Solicitação">{a.solicitacao_numero ?? "—"}</td>
+                    {comSolicitacao && (
+                      <td data-r="Solicitação" className={a.solicitacao_numero ? "" : "sem-valor"}>
+                        {a.solicitacao_numero ?? "—"}
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
