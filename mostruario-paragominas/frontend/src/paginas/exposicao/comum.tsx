@@ -1,3 +1,4 @@
+import { MultiSelecao } from "../../componentes/MultiSelecao";
 import { Search, SlidersHorizontal } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api, Pagina, token } from "../../api";
@@ -119,6 +120,26 @@ export const FILTROS_VAZIOS: Filtros = {
   busca: "",
 };
 
+/** Os departamentos escolhidos ficam lembrados neste aparelho (a planilha traz a loja toda, não só piso). */
+const CHAVE_DEPTOS = "exposicao.departamentos";
+const lerDeptos = () => {
+  try {
+    return localStorage.getItem(CHAVE_DEPTOS) ?? "";
+  } catch {
+    return "";
+  }
+};
+const gravarDeptos = (v: string) => {
+  try {
+    localStorage.setItem(CHAVE_DEPTOS, v);
+  } catch {
+    /* sem armazenamento: vale só nesta tela */
+  }
+};
+
+/** Filtros iniciais: vazios, com os departamentos que a pessoa escolheu da última vez. */
+export const filtrosIniciais = (): Filtros => ({ ...FILTROS_VAZIOS, departamento: lerDeptos() });
+
 export function consultaFiltros(
   f: Partial<Filtros>,
   extra: Record<string, string> = {},
@@ -178,6 +199,10 @@ export function BarraFiltros({
   const o = useOpcoes();
   const muda = (c: Campo) => (e: { target: { value: string } }) =>
     setF({ ...f, [c]: e.target.value });
+  const mudaDeptos = (v: string) => {
+    gravarDeptos(v);
+    setF({ ...f, departamento: v });
+  };
   const tem = (c: Campo) => campos.includes(c);
   const [aberto, setAberto] = useState(false);
   const ativos = campos.filter((c) => c !== "busca" && f[c]).length;
@@ -270,17 +295,13 @@ export function BarraFiltros({
           </select>
         )}
         {tem("departamento") && o.departamentos.length > 0 && (
-          <select
-            className="filtro"
-            value={f.departamento}
-            onChange={muda("departamento")}
-            aria-label="Departamento"
-          >
-            <option value="">Departamentos</option>
-            {o.departamentos.map((c) => (
-              <option key={c}>{c}</option>
-            ))}
-          </select>
+          <MultiSelecao
+            opcoes={o.departamentos}
+            valor={f.departamento}
+            aoMudar={mudaDeptos}
+            rotulo="Departamentos"
+            plural="departamentos"
+          />
         )}
         {tem("fornecedor") && o.fornecedores.length > 0 && (
           <select
@@ -301,9 +322,10 @@ export function BarraFiltros({
       {Object.entries(f).some(([k, v]) => v && campos.includes(k as Campo)) && (
         <button
           className="link"
-          onClick={() =>
-            setF({ ...f, ...Object.fromEntries(campos.map((c) => [c, ""])) })
-          }
+          onClick={() => {
+            if (campos.includes("departamento")) gravarDeptos("");
+            setF({ ...f, ...Object.fromEntries(campos.map((c) => [c, ""])) });
+          }}
         >
           Limpar filtros
         </button>

@@ -36,7 +36,7 @@ import {
   useSessao,
 } from "../sessao";
 import {
-  FILTROS_VAZIOS,
+  filtrosIniciais,
   type Filtros as FiltrosExposicao,
 } from "./exposicao/comum";
 import { RelatoriosExposicao } from "./exposicao/RelatoriosExposicao";
@@ -96,7 +96,7 @@ export function Relatorios() {
   const { usuario } = useSessao();
   const mostruario = temPerfil(usuario, ...PERFIS_RELATORIOS);
   const exposicao = temPerfil(usuario, ...PERFIS_EXPOSICAO);
-  const [fe, setFe] = useState<FiltrosExposicao>(FILTROS_VAZIOS);
+  const [fe, setFe] = useState<FiltrosExposicao>(filtrosIniciais);
   const naArmazenado = useLocation().pathname.startsWith(
     "/relatorios/armazenado",
   );

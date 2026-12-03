@@ -159,6 +159,8 @@ def test_importacao_previa_e_motor(modulo):
     # escopo: conferente de Paragominas não vê Belém
     assert set(_itens(k, "conf")) == {("PGM", "P1"), ("PGM", "P2"), ("PGM", "N1")}
     assert set(_itens(k, "cons", curva="b")) == {("PGM", "P2")}
+    assert set(_itens(k, "cons", departamento="Pisos")) == {("PGM", "N1")}
+    assert ("PGM", "N1") in set(_itens(k, "cons", departamento="Outro,Pisos"))
 
     # política da filial prevalece sobre a global
     r = k["c"].post("/api/exposicao/politicas", headers=k["admin"], json={

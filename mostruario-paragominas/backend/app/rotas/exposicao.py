@@ -439,9 +439,10 @@ def filtros_itens(usuario: dict, filial_id: int | None = None, situacao: str = "
     if fornecedor_id:
         partes.append("x.fornecedor_id = %(fornecedor_id)s")
         params["fornecedor_id"] = fornecedor_id
-    if departamento.strip():
-        partes.append("x.departamento = %(departamento)s")
-        params["departamento"] = departamento.strip()
+    deptos = [d.strip() for d in departamento.split(",") if d.strip()]
+    if deptos:  # vários departamentos, separados por vírgula
+        partes.append("x.departamento = ANY(%(departamento)s)")
+        params["departamento"] = deptos
     for i, palavra in enumerate(busca.split()[:6]):
         partes.append(f"(unaccent(x.sku) ILIKE unaccent(%(b{i})s) OR unaccent(x.descricao) ILIKE unaccent(%(b{i})s))")
         params[f"b{i}"] = f"%{palavra}%"
@@ -484,7 +485,10 @@ def opcoes(usuario: dict = Depends(ver), conn: Connection = Depends(get_conn)):
         f"""SELECT array_agg(DISTINCT p.departamento) FILTER (WHERE p.departamento IS NOT NULL) AS departamentos,
                    array_agg(DISTINCT upper(v.curva_abc)) FILTER (WHERE v.curva_abc IS NOT NULL) AS curvas
             FROM vw_exposicao_situacao v JOIN produtos p ON p.id = v.produto_id WHERE {onde}""", params).fetchone()
-    return {k: sorted(v or []) for k, v in linhas.items()}
+    todos = conn.execute(
+        "SELECT array_agg(DISTINCT departamento ORDER BY departamento) AS d FROM produtos "
+        "WHERE departamento IS NOT NULL AND ativo").fetchone()["d"]
+    return {**{k: sorted(v or []) for k, v in linhas.items()}, "todos_departamentos": todos or []}
 
 
 @router.get("/itens/{filial_id}/{produto_id}")
@@ -1226,6 +1230,7 @@ def estoque_grupo(loja_id: int | None = None, estoque_filial_id: int | None = No
         loja_cod = loja_cod and loja_cod["codigo"]
 
     termo = busca.strip().lower()
+    deptos = [d.strip() for d in departamento.split(",") if d.strip()]
     produtos: dict[int, dict] = {}
     for e in conn.execute(SQL_ESTOQUE_GRUPO).fetchall():
         p = produtos.get(e["produto_id"])
@@ -1257,7 +1262,7 @@ def estoque_grupo(loja_id: int | None = None, estoque_filial_id: int | None = No
             return False
         if fornecedor_id and p["fornecedor_id"] != fornecedor_id:
             return False
-        if departamento and (p["departamento"] or "") != departamento:
+        if deptos and (p["departamento"] or "") not in deptos:
             return False
         if tamanho and (p["tamanho"] or "") != tamanho.upper().replace(" ", "").replace("×", "X"):
             return False

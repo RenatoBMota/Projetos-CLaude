@@ -19,7 +19,7 @@ import { temPerfil, useSessao } from "../../sessao";
 import {
   BarraFiltros,
   consultaFiltros,
-  FILTROS_VAZIOS,
+  filtrosIniciais,
   PERFIS_APROVAR,
   PRIORIDADES,
   useAtrasado,
@@ -56,7 +56,7 @@ export function Conferencia() {
   const [fila, setFila] = useState<Fila>(
     (busca.get("fila") as Fila) || "conferir",
   );
-  const [f, setF] = useState<Filtros>(FILTROS_VAZIOS);
+  const [f, setF] = useState<Filtros>(filtrosIniciais);
   const [limite, setLimite] = useState(30);
   const [dados, setDados] = useState<Pagina<Item> | null>(null);
   const [aprovacoes, setAprovacoes] = useState<Aprovacao[] | null>(null);

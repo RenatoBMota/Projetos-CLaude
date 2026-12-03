@@ -7,7 +7,7 @@ import { data, moeda, qtd, useFiliais } from "../../formato";
 import {
   BarraFiltros,
   consultaFiltros,
-  FILTROS_VAZIOS,
+  filtrosIniciais,
   useAtrasado,
   type Filtros,
 } from "./comum";
@@ -48,7 +48,7 @@ const POR_PAGINA = 50;
 
 export function Grupo() {
   const filiais = useFiliais();
-  const [f, setF] = useState<Filtros>(FILTROS_VAZIOS);
+  const [f, setF] = useState<Filtros>(filtrosIniciais);
   const [loja, setLoja] = useState("");
   const [estoqueEm, setEstoqueEm] = useState("");
   const [tamanho, setTamanho] = useState("");

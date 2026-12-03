@@ -1,6 +1,8 @@
+import { MultiSelecao } from "../../componentes/MultiSelecao";
 import { SeletorArquivo } from "../../componentes/SeletorArquivo";
 import { CalendarDays, Download, FileUp, History, ListFilter, Pencil, Plus, RefreshCw, Save, SlidersHorizontal, Trash2, Upload, X } from "lucide-react";
 import { FormEvent, useCallback, useEffect, useState } from "react";
+import { Link, useParams } from "react-router-dom";
 import { api, baixar, enviar, Pagina } from "../../api";
 import { useVersao } from "../../componentes/atualizacao";
 import { Modal } from "../../componentes/Modal";
@@ -15,14 +17,16 @@ const ABAS = [
 ] as const;
 
 export function ConfiguracaoExposicao() {
-  const [aba, setAba] = useState<string>("estoque");
+  // A sub-aba fica no endereço (/configuracao/exposicao/politicas): dá para voltar e compartilhar o link
+  const { "*": trecho } = useParams();
+  const aba = ABAS.some(([v]) => v === trecho) ? (trecho as string) : "estoque";
   return (
     <>
       <nav className="subabas">
         {ABAS.map(([v, r, Icone]) => (
-          <button key={v} className={aba === v ? "ativa" : ""} onClick={() => setAba(v)}>
+          <Link key={v} to={v === "estoque" ? "/configuracao/exposicao" : `/configuracao/exposicao/${v}`} className={aba === v ? "active" : ""}>
             <Icone size={14} /> {r}
-          </button>
+          </Link>
         ))}
       </nav>
       {aba === "estoque" && <Estoque />}
@@ -697,11 +701,35 @@ function ValorCondicao({
       </span>
     );
   }
+  if (c.campo === "departamento" && (c.operador === "incluir" || c.operador === "excluir"))
+    return <ValorDepartamentos valor={c.valor} aoMudar={aoMudar} />;
   if (c.operador === "incluir" || c.operador === "excluir")
     return <ListaValores key={`${c.campo}-${c.operador}`} valor={c.valor} aoMudar={aoMudar} exemplo={EXEMPLOS[c.campo]} />;
   if (tipo === "numero")
     return <input type="number" step="any" value={String(c.valor ?? "")} onChange={(e) => aoMudar(Number(e.target.value))} aria-label="Valor" />;
   return <input value={String(c.valor ?? "")} onChange={(e) => aoMudar(e.target.value)} aria-label="Valor" />;
+}
+
+/** Departamentos do cadastro para marcar (a planilha traz a loja inteira: escolha só o que o mostruário expõe). */
+function ValorDepartamentos({ valor, aoMudar }: { valor: unknown; aoMudar: (v: string[]) => void }) {
+  const [todos, setTodos] = useState<string[]>([]);
+  useEffect(() => {
+    api<{ todos_departamentos: string[] }>("/api/exposicao/opcoes")
+      .then((o) => setTodos(o.todos_departamentos))
+      .catch(() => {});
+  }, []);
+  const atuais = Array.isArray(valor) ? valor.map(String) : [];
+  const opcoes = [...new Set([...todos, ...atuais])].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  return (
+    <MultiSelecao
+      opcoes={opcoes}
+      valor={atuais.join(",")}
+      todosVazio={false}
+      aoMudar={(v) => aoMudar(v ? v.split(",") : [])}
+      rotulo="Escolha os departamentos"
+      plural="departamentos"
+    />
+  );
 }
 
 /** Lista separada por vírgula, mantendo o texto enquanto a pessoa digita. */

@@ -329,7 +329,12 @@ responsável pela exposição, gestor de filial, consulta) vê apenas esse menu.
 2. **Políticas** (Configuração › Estoque e políticas › Políticas) — dizem quais produtos devem estar
    expostos. Dentro de um grupo todas as condições valem juntas (**E**); entre
    grupos basta um (**OU**). Exemplo: "curva A ou B **e** estoque acima de 10"
-   **ou** "valor do estoque a partir de R$ 20.000". O **tamanho** e o **tipo**
+   **ou** "valor do estoque a partir de R$ 20.000".
+   **A planilha traz a loja inteira, não só piso.** Para o mostruário analisar
+   só o que é exposto, inclua em cada grupo a condição **Departamento › é um
+   de** e marque os departamentos na lista (ex.: Revestimentos, Pisos). Os
+   demais departamentos ficam fora: não entram na conferência nem nos
+   indicadores. O **tamanho** e o **tipo**
    da peça são lidos do nome do produto: em "CERBRAS 46X46C IPANEMA BG 2,30" o
    tamanho é **46X46** e o tipo é **C**. Dá para filtrar por tamanho ("é um de
    46X46, 60X60"), por tipo ("é um de A, B") e pelo maior lado da peça em cm
@@ -387,6 +392,10 @@ de cada filial.
   médio até expor, índice de validação, divergências, e gráficos por filial,
   curva, prioridade, departamento e fornecedor. Todos os filtros valem para o
   painel inteiro.
+- **Filtro de departamentos** (Painel, Conferência, Produtos, Estoque do
+  grupo e relatórios): marque um ou vários departamentos para analisar só
+  eles. A escolha fica guardada no aparelho e vale para todas as abas até você
+  mudar ou clicar em **Limpar filtros**.
 - **Produtos › Elegíveis pela política**: lista dos elegíveis com filtros (filial, situação, prioridade,
   curva, departamento, fornecedor, revalidação, sem metragem) e
   exportação Excel/CSV. Clique para ver histórico de conferências, fotos e

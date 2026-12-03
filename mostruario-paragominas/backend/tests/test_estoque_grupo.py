@@ -42,6 +42,11 @@ def test_estoque_do_grupo_sem_exposicao(cenario):
     assert q(tamanho="46 x 46") == {"P3"} and q(tipo="a") == {"P4"}
     assert q(estoque_filial_id=k["bel"]["id"]) == {"P4"} and q(busca="ipanema") == {"P3"}
     assert q(curva="A") == {"P3"}
+    # vários departamentos de uma vez (a planilha traz a loja toda)
+    assert q(departamento="Pisos") == {"P3"} and q(departamento="Pisos,Revest") == {"P3", "P4"}
+    assert q(departamento="Louças") == set()
+    o = c.get("/api/exposicao/opcoes", headers=k["ges"]).json()
+    assert {"Pisos", "Revest"} <= set(o["todos_departamentos"])
 
     x = c.get("/api/exposicao/grupo", headers=k["ges"], params={"formato": "xlsx"})
     ws = load_workbook(io.BytesIO(x.content)).active

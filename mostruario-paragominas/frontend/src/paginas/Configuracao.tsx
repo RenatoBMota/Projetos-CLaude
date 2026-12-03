@@ -33,7 +33,7 @@ export function Configuracao() {
       <Routes>
         {admin && <Route path="cadastros/*" element={<Cadastros />} />}
         {admin && <Route path="usuarios" element={<Usuarios />} />}
-        <Route path="exposicao" element={<ConfiguracaoExposicao />} />
+        <Route path="exposicao/*" element={<ConfiguracaoExposicao />} />
         <Route
           path="*"
           element={<Navigate to={admin ? "cadastros" : "exposicao"} replace />}

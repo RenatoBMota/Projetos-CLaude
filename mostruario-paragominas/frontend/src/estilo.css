@@ -911,3 +911,29 @@ a.link-produto:hover { color: var(--primaria-texto); }
   .abas { mask-image: linear-gradient(to right, #000 92%, transparent); -webkit-mask-image: linear-gradient(to right, #000 92%, transparent); }
 }
 .grafico .rotulo-eixo { color: var(--sutil); }
+
+/* Múltipla escolha */
+.multi-selecao { position: relative; min-width: 0; }
+.multi-selecao .gatilho {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-width: 170px; max-width: 260px;
+  background: var(--superficie); border: 1px solid var(--borda-forte); color: var(--texto); font-weight: 450; box-shadow: none; text-align: left;
+}
+.multi-selecao .gatilho span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.multi-selecao.com-valor .gatilho { border-color: var(--primaria); background: var(--primaria-suave); color: var(--primaria-texto); font-weight: 550; }
+.painel-multi {
+  position: absolute; top: calc(100% + 4px); left: 0; z-index: 40; width: max(100%, 280px); max-width: calc(100vw - 32px);
+  background: var(--superficie); border: 1px solid var(--borda); border-radius: var(--raio-p); box-shadow: var(--sombra-3); padding: 6px;
+}
+.painel-multi .busca-multi { display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-bottom: 1px solid var(--borda); color: var(--sutil); }
+.painel-multi .busca-multi input { border: 0; box-shadow: none; padding: 6px 0; background: transparent; outline: none; }
+.painel-multi .acoes-multi { display: flex; gap: 14px; padding: 6px 8px; font-size: 13px; }
+.painel-multi ul { list-style: none; margin: 0; padding: 0; max-height: 300px; overflow-y: auto; }
+.painel-multi li button {
+  display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; justify-content: flex-start; border: 0; box-shadow: none;
+  background: transparent; padding: 8px; border-radius: 6px; font-weight: 450; color: var(--texto); min-height: 0;
+}
+.painel-multi li button:hover { background: var(--superficie-2); }
+.painel-multi .caixa { width: 16px; height: 16px; border-radius: 4px; border: 1.5px solid var(--borda-forte); display: grid; place-items: center; flex: none; }
+.painel-multi .caixa.marcada { background: var(--primaria); border-color: var(--primaria); color: #fff; }
+.painel-multi .nada { padding: 10px 8px; font-size: 13px; }
+@media (max-width: 860px) { .multi-selecao, .multi-selecao .gatilho { width: 100%; max-width: none; } }

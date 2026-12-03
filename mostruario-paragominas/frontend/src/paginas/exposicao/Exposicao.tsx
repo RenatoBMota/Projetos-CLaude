@@ -9,7 +9,7 @@ import { useState } from "react";
 import { NavLink, Navigate, Route, Routes } from "react-router-dom";
 import { Cabecalho } from "../../componentes/ui";
 import { temPerfil, useSessao } from "../../sessao";
-import { FILTROS_VAZIOS, PERFIS_CONFERIR, type Filtros } from "./comum";
+import { filtrosIniciais, PERFIS_CONFERIR, type Filtros } from "./comum";
 import { Conferencia } from "./Conferencia";
 import { Grupo } from "./Grupo";
 import { PainelExposicao } from "./PainelExposicao";
@@ -18,7 +18,7 @@ import { Solicitacoes } from "./Solicitacoes";
 
 export function Exposicao() {
   const { usuario } = useSessao();
-  const [f, setF] = useState<Filtros>(FILTROS_VAZIOS);
+  const [f, setF] = useState<Filtros>(filtrosIniciais);
   const conferir = temPerfil(usuario, ...PERFIS_CONFERIR);
 
   const abas: [string, string, typeof BarChart3][] = [
