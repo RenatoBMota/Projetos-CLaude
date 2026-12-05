@@ -18,6 +18,7 @@ import { PERFIS_EXPOSICAO, PERFIS_INVENTARIO, PERFIS_MOSTRUARIO, PERFIS_CONFIGUR
 const Relatorios = lazy(() => import("./paginas/Relatorios").then((m) => ({ default: m.Relatorios })));
 const Exposicao = lazy(() => import("./paginas/exposicao/Exposicao").then((m) => ({ default: m.Exposicao })));
 const Inventario = lazy(() => import("./paginas/Inventario").then((m) => ({ default: m.Inventario })));
+const Consulta = lazy(() => import("./paginas/Consulta").then((m) => ({ default: m.Consulta })));
 const Produto = lazy(() => import("./paginas/Produto").then((m) => ({ default: m.Produto })));
 const Configuracao = lazy(() => import("./paginas/Configuracao").then((m) => ({ default: m.Configuracao })));
 
@@ -40,6 +41,7 @@ function App() {
             <Route index element={<Inicio />} />
             <Route path="minha-senha" element={<TrocarSenha />} />
             <Route path="produtos/:id" element={<Produto />} />
+            <Route path="consulta" element={<Consulta />} />
             {mostruario && (
               <>
                 <Route path="requisicoes" element={<Requisicoes />} />

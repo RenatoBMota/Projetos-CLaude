@@ -937,3 +937,37 @@ a.link-produto:hover { color: var(--primaria-texto); }
 .painel-multi .caixa.marcada { background: var(--primaria); border-color: var(--primaria); color: #fff; }
 .painel-multi .nada { padding: 10px 8px; font-size: 13px; }
 @media (max-width: 860px) { .multi-selecao, .multi-selecao .gatilho { width: 100%; max-width: none; } }
+
+/* Consulta de produto */
+.consulta-busca { display: flex; flex-direction: column; gap: 12px; }
+.consulta-busca .loja-consulta { max-width: 320px; }
+.linha-consulta { display: flex; gap: 10px; }
+.linha-consulta .campo-icone { flex: 1; max-width: none; }
+.linha-consulta .campo-icone input { font-size: 17px; padding-top: 12px; padding-bottom: 12px; }
+.linha-consulta > button { flex: none; }
+.consulta-opcoes { list-style: none; margin: 0; padding: 0; }
+.resultado-consulta { padding: 0; overflow: hidden; }
+.resultado-consulta > * { padding-left: 18px; padding-right: 18px; }
+.faixa-situacao { display: flex; gap: 12px; align-items: flex-start; padding-top: 16px; padding-bottom: 16px; }
+.faixa-situacao strong { display: block; font-size: 17px; }
+.faixa-situacao span { display: block; font-size: 14px; margin-top: 2px; }
+.resultado-consulta.ok .faixa-situacao { background: var(--ok-fundo); color: var(--ok); }
+.resultado-consulta.info .faixa-situacao { background: var(--info-fundo); color: var(--info); }
+.resultado-consulta.aviso .faixa-situacao { background: var(--aviso-fundo); color: var(--aviso); }
+.faixa-situacao span { color: var(--texto-2); }
+.produto-consulta { padding-top: 14px; display: flex; flex-direction: column; gap: 2px; }
+.produto-consulta b { font-size: 16px; }
+.fatos-consulta { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px 20px; margin: 14px 0 0; }
+.fatos-consulta dt { font-size: 12.5px; color: var(--sutil); display: flex; gap: 6px; align-items: center; }
+.fatos-consulta dd { margin: 2px 0 0; font-size: 14px; }
+.acoes-consulta { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; padding-top: 16px; padding-bottom: 16px; border-top: 1px solid var(--borda); margin-top: 16px; }
+.lista-consulta .cabeca-lista { display: flex; justify-content: space-between; align-items: center; }
+.lista-consulta ul { list-style: none; margin: 0 0 14px; padding: 0; }
+.lista-consulta li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--borda); font-size: 14px; }
+.lista-consulta .primario.largo { width: 100%; justify-content: center; }
+@media (max-width: 860px) {
+  .linha-consulta { flex-direction: column; }
+  .linha-consulta > button { width: 100%; justify-content: center; min-height: 46px; }
+  .acoes-consulta { flex-direction: column-reverse; }
+  .acoes-consulta > * { width: 100%; justify-content: center; text-align: center; }
+}

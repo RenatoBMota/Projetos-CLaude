@@ -125,21 +125,34 @@ export function NovaRequisicao() {
 
   // "Pedir amostra" a partir da ficha do produto ou do Estoque do grupo: já entra com o produto
   const [params] = useSearchParams();
-  const produtoInicial = params.get("produto");
+  // ?produto=ID (ficha) ou ?produtos=1,2,3 (lista da Consulta de produto); ?filial=ID escolhe a loja
+  const produtosIniciais = params.get("produtos") ?? params.get("produto");
+  const filialInicial = params.get("filial");
   useEffect(() => {
-    if (id || !produtoInicial) return;
-    api<{ produto: Produto & { fornecedor: string | null; ativo: boolean } }>(`/api/produtos/${produtoInicial}/ficha`)
-      .then(({ produto: p }) => {
-        if (!p.ativo) return;
-        setLinhas((ls) => (ls.some((l) => l.produto.id === p.id) ? ls : [...ls, { produto: { ...p, fornecedor_nome: p.fornecedor }, quantidade: "1" }]));
-        setTimeout(() => {
-          const alvo = document.querySelector<HTMLInputElement>(".item-req .passo-qtd input");
-          alvo?.focus();
-          alvo?.select();
-        }, 0);
-      })
-      .catch(() => {});
-  }, [id, produtoInicial]);
+    if (id || !produtosIniciais) return;
+    if (filialInicial) setFilialId(filialInicial);
+    const ids = produtosIniciais.split(",").map(Number).filter(Boolean);
+    Promise.all(
+      ids.map((pid) =>
+        api<{ produto: Produto & { fornecedor: string | null; ativo: boolean } }>(`/api/produtos/${pid}/ficha`)
+          .then((r) => r.produto)
+          .catch(() => null),
+      ),
+    ).then((lista) => {
+      const validos = lista.filter((p): p is Produto & { fornecedor: string | null; ativo: boolean } => !!p && p.ativo);
+      setLinhas((ls) => [
+        ...ls,
+        ...validos
+          .filter((p) => !ls.some((l) => l.produto.id === p.id))
+          .map((p) => ({ produto: { ...p, fornecedor_nome: p.fornecedor }, quantidade: "1" })),
+      ]);
+      setTimeout(() => {
+        const alvo = document.querySelector<HTMLInputElement>(".item-req .passo-qtd input");
+        alvo?.focus();
+        alvo?.select();
+      }, 0);
+    });
+  }, [id, produtosIniciais, filialInicial]);
 
   // Uma filial só: já vem escolhida
   useEffect(() => {

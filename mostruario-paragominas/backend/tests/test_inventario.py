@@ -35,8 +35,11 @@ def test_inventario_completo(cenario):
     _expor(k, 5, 1)    # P1 = 15 no total, em duas requisições
 
     # escopo por tamanho: só P3
-    op = c.get("/api/inventarios/opcoes", headers=k["dep"]).json()
-    assert "46X46" in op["tamanhos"] and "C" in op["tipos"]
+    # opções do escopo: só o que está exposto na filial (P3 não está, então 46X46 não aparece)
+    op = c.get("/api/inventarios/opcoes", headers=k["dep"], params={"filial_id": k["pgm"]["id"]}).json()
+    assert {p["id"] for p in op["produtos"]} == {k["p1"]["id"], k["p2"]["id"]}
+    assert "46X46" not in {t["valor"] for t in op["tamanhos"]}
+    assert c.get("/api/inventarios/opcoes", headers=k["dep"]).json()["produtos"] == []
     pre = c.post("/api/inventarios/previa", headers=k["dep"], json={
         "filial_id": k["pgm"]["id"], "escopo": {"tamanhos": ["46 x 46"]}}).json()
     assert pre["produtos"] == 1 and pre["escopo_texto"] == "Tamanho: 46X46"

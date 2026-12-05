@@ -221,16 +221,35 @@ def listar(status: str = "", filial_id: int | None = None, usuario: dict = Depen
 
 
 @router.get("/opcoes")
-def opcoes(_: dict = Depends(contar), conn: Connection = Depends(get_conn)):
-    """Valores para montar o escopo."""
-    produtos = [_classificar(p) for p in conn.execute(SQL_PRODUTOS + " WHERE p.ativo").fetchall()]
+def opcoes(filial_id: int | None = None, usuario: dict = Depends(contar), conn: Connection = Depends(get_conn)):
+    """Valores para montar o escopo: só o que está exposto hoje na filial (o inventário é do mostruário)."""
+    if filial_id is None:
+        return {"fornecedores": [], "departamentos": [], "tamanhos": [], "tipos": [], "produtos": []}
+    if not pode_ver_filial(usuario, filial_id):
+        raise HTTPException(403, "Filial fora da sua abrangência")
+    em_loja = direto.em_loja_por_produto(conn, filial_id)
+    produtos = [_classificar(p) for p in conn.execute(SQL_PRODUTOS + " WHERE p.id = ANY(%s)",
+                                                       (list(em_loja),)).fetchall()]
+    def contagem(chave):
+        c: dict = {}
+        for p in produtos:
+            if p[chave]:
+                c[p[chave]] = c.get(p[chave], 0) + 1
+        return c
+    forn = {}
+    for p in produtos:
+        if p["fornecedor_id"]:
+            forn.setdefault(p["fornecedor_id"], {"id": p["fornecedor_id"], "razao_social": p["fornecedor"], "produtos": 0})
+            forn[p["fornecedor_id"]]["produtos"] += 1
+    tamanhos = contagem("tamanho")
     return {
-        "fornecedores": conn.execute(
-            "SELECT id, razao_social FROM fornecedores WHERE ativo ORDER BY razao_social").fetchall(),
-        "departamentos": sorted({p["departamento"] for p in produtos if p["departamento"]}),
-        "tamanhos": sorted({p["tamanho"] for p in produtos if p["tamanho"]},
-                           key=lambda t: [float(x.replace(",", ".")) for x in t.split("X")]),
-        "tipos": sorted({p["tipo_peca"] for p in produtos if p["tipo_peca"]}),
+        "fornecedores": sorted(forn.values(), key=lambda f: f["razao_social"] or ""),
+        "departamentos": [{"valor": k, "produtos": v} for k, v in sorted(contagem("departamento").items())],
+        "tamanhos": [{"valor": k, "produtos": tamanhos[k]} for k in
+                     sorted(tamanhos, key=lambda t: [float(x.replace(",", ".")) for x in t.split("X")])],
+        "tipos": [{"valor": k, "produtos": v} for k, v in sorted(contagem("tipo_peca").items())],
+        "produtos": sorted(({"id": p["id"], "sku": p["sku"], "descricao": p["descricao"],
+                             "qtd_em_loja": em_loja[p["id"]]} for p in produtos), key=lambda p: p["descricao"]),
     }
 
 

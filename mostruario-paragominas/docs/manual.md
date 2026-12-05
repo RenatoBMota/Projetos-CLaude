@@ -70,6 +70,23 @@ no computador). No celular, ao voltar para o aplicativo, tudo é atualizado na h
 
 ## Requisitante
 
+**Consultar produto (andando pela loja)**
+
+Menu **Consultar produto** (no celular, **Consultar** na barra de baixo).
+
+1. Digite o código (SKU) ou parte da descrição e toque em **Avançar**.
+2. A tela mostra na hora:
+   - **verde — Já está no mostruário** da loja (quantidade e desde quando): não precisa pedir;
+   - **azul — Já foi pedido**: há uma requisição em andamento para esse produto;
+   - **laranja — Não está no mostruário**: toque em **Adicionar à requisição**.
+3. O campo volta para o próximo código. Repita para cada produto.
+4. No fim, a lista **Para pedir** mostra o que você separou: toque em **Criar
+   requisição com N produtos**. A requisição abre com todos os produtos e a
+   loja já preenchidos; ajuste as quantidades e envie.
+
+A lista fica guardada no aparelho até você criar a requisição ou limpar.
+A tela **Em exposição** continua no menu (no celular, em **Mais**).
+
 **Criar uma requisição**
 
 1. **Requisições › Nova requisição** (ou o botão na tela Início).
@@ -254,6 +271,11 @@ o saldo do Mostruário, com a justificativa "Inventário INV-…". Menu
   e também abrem, fecham e cancelam inventários.
 
 ### Abrir
+
+As opções (fornecedor, tamanho, tipo, departamento e produtos) mostram só o
+que está **exposto hoje** na filial escolhida, com quantos produtos cada uma
+tem. Produtos achados na loja que não constam no sistema também podem ser
+lançados na contagem e entram no Mostruário no fechamento.
 
 1. Clique em **Abrir inventário** e escolha a filial.
 2. Defina o escopo com os filtros: **fornecedor**, **tamanho** (ex.: 60X60),

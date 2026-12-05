@@ -11,6 +11,7 @@ import {
   Monitor,
   Moon,
   Plus,
+  ScanSearch,
   Settings,
   Store,
   Sun,
@@ -189,6 +190,9 @@ export function Layout() {
           )}
           {mostruario && (
             <>
+              <NavLink to="/consulta">
+                <ScanSearch size={18} /> Consultar produto
+              </NavLink>
               <NavLink to="/requisicoes">
                 <ClipboardList size={18} /> Requisições
                 {pendencias > 0 && (
@@ -323,8 +327,8 @@ export function Layout() {
           </NavLink>
         )}
         {mostruario && (
-          <NavLink to="/amostras">
-            <Store size={22} /> Exposição
+          <NavLink to="/consulta">
+            <ScanSearch size={22} /> Consultar
           </NavLink>
         )}
         {exposicao && !(mostruario && requisitante) && (
@@ -343,6 +347,11 @@ export function Layout() {
       {mais && (
         <Modal titulo={usuario?.nome ?? "Menu"} aoFechar={() => setMais(false)}>
           <div className="folha-mais">
+            {mostruario && (
+              <NavLink to="/amostras">
+                <Store size={20} /> Em exposição
+              </NavLink>
+            )}
             {inventario && (
               <NavLink to="/inventario">
                 <ClipboardCheck size={20} /> Inventário

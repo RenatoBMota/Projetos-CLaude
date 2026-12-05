@@ -188,12 +188,19 @@ function Lista() {
 // Abrir inventário
 // ---------------------------------------------------------------------------
 
-interface Opcoes {
-  fornecedores: { id: number; razao_social: string }[];
-  departamentos: string[];
-  tamanhos: string[];
-  tipos: string[];
+/** Opções do escopo: só o que está exposto hoje na filial, com quantos produtos cada uma tem. */
+interface Contagem {
+  valor: string;
+  produtos: number;
 }
+interface Opcoes {
+  fornecedores: { id: number; razao_social: string; produtos: number }[];
+  departamentos: Contagem[];
+  tamanhos: Contagem[];
+  tipos: Contagem[];
+  produtos: (ProdutoBusca & { qtd_em_loja: number })[];
+}
+const ESCOPO_VAZIO = { fornecedor_ids: [], departamentos: [], tamanhos: [], tipos: [], produto_ids: [] };
 
 interface Escopo {
   fornecedor_ids: number[];
@@ -225,7 +232,7 @@ function Chips<T extends string | number>({
   if (!opcoes.length)
     return (
       <span className="sutil" style={{ fontSize: 13 }}>
-        Nenhuma opção cadastrada
+        Nada exposto com esta informação
       </span>
     );
   return (
@@ -283,16 +290,8 @@ function NovoInventario({
   );
   const [descricao, setDescricao] = useState("");
   const [op, setOp] = useState<Opcoes | null>(null);
-  const [e, setE] = useState<Escopo>({
-    fornecedor_ids: [],
-    departamentos: [],
-    tamanhos: [],
-    tipos: [],
-    produto_ids: [],
-  });
-  const [produtos, setProdutos] = useState<ProdutoBusca[]>([]);
+  const [e, setE] = useState<Escopo>(ESCOPO_VAZIO);
   const [busca, setBusca] = useState("");
-  const [achados, setAchados] = useState<ProdutoBusca[]>([]);
   const [previa, setPrevia] = useState<{
     produtos: number;
     no_mostruario: number;
@@ -302,9 +301,13 @@ function NovoInventario({
   const [erro, setErro] = useState("");
   const [enviando, setEnviando] = useState(false);
 
+  // As opções dependem da filial: só o que está exposto lá
   useEffect(() => {
-    api<Opcoes>("/api/inventarios/opcoes").then(setOp);
-  }, []);
+    setOp(null);
+    setE(ESCOPO_VAZIO);
+    if (!filial) return;
+    api<Opcoes>(`/api/inventarios/opcoes?filial_id=${filial}`).then(setOp);
+  }, [filial]);
   useEffect(() => {
     if (!filial && filiais.length === 1) setFilial(String(filiais[0].id));
   }, [filiais, filial]);
@@ -320,15 +323,15 @@ function NovoInventario({
     }, 250);
     return () => clearTimeout(t);
   }, [filial, e]);
-  useEffect(() => {
-    if (busca.trim().length < 2) return setAchados([]);
-    const t = setTimeout(() => {
-      api<{ itens: ProdutoBusca[] }>(
-        `/api/cadastros/produtos?ativos=true&limite=10&busca=${encodeURIComponent(busca)}`,
-      ).then((r) => setAchados(r.itens));
-    }, 250);
-    return () => clearTimeout(t);
-  }, [busca]);
+  const termo = busca.trim().toLowerCase();
+  const achados =
+    termo.length < 2 || !op
+      ? []
+      : op.produtos
+          .filter((p) => `${p.sku} ${p.descricao}`.toLowerCase().includes(termo) && !e.produto_ids.includes(p.id))
+          .slice(0, 12);
+  const escolhidos = (op?.produtos ?? []).filter((p) => e.produto_ids.includes(p.id));
+  const comContagem = (l: Contagem[]) => l.map((x) => ({ valor: x.valor, rotulo: `${x.valor} · ${x.produtos}` }));
 
   const salvar = async (ev: FormEvent) => {
     ev.preventDefault();
@@ -381,12 +384,19 @@ function NovoInventario({
           </label>
         </div>
         <p className="nota" style={{ margin: 0 }}>
-          Escolha o que entra no inventário. Dentro de um critério vale qualquer
-          opção marcada; entre critérios valem todos. Sem nada marcado, o
-          inventário é de todo o mostruário da filial.
+          As opções abaixo mostram só o que está <b>exposto hoje</b> nesta filial (o número é a quantidade de
+          produtos). Sem nada marcado, conta-se todo o mostruário da filial.
         </p>
-        {!op ? (
+        {!filial ? (
+          <p className="sutil">Escolha a filial para ver o que está exposto.</p>
+        ) : !op ? (
           <Carregando linhas={3} />
+        ) : !op.produtos.length ? (
+          <Vazio
+            icone={ClipboardList}
+            titulo="Nada consta no Mostruário desta filial"
+            texto="Se há peças expostas na loja, abra o inventário e lance o que encontrar: elas entram no Mostruário no fechamento."
+          />
         ) : (
           <>
             <fieldset className="grupo-editor">
@@ -395,7 +405,7 @@ function NovoInventario({
                 filtro
                 opcoes={op.fornecedores.map((f) => ({
                   valor: f.id,
-                  rotulo: f.razao_social,
+                  rotulo: `${f.razao_social} · ${f.produtos}`,
                 }))}
                 valor={e.fornecedor_ids}
                 aoMudar={(v) => setE({ ...e, fornecedor_ids: v })}
@@ -405,7 +415,7 @@ function NovoInventario({
               <legend>Tamanho da peça (cm)</legend>
               <Chips
                 filtro
-                opcoes={op.tamanhos.map((t) => ({ valor: t, rotulo: t }))}
+                opcoes={comContagem(op.tamanhos)}
                 valor={e.tamanhos}
                 aoMudar={(v) => setE({ ...e, tamanhos: v })}
               />
@@ -414,7 +424,7 @@ function NovoInventario({
               <fieldset className="grupo-editor">
                 <legend>Tipo da peça</legend>
                 <Chips
-                  opcoes={op.tipos.map((t) => ({ valor: t, rotulo: t }))}
+                  opcoes={comContagem(op.tipos)}
                   valor={e.tipos}
                   aoMudar={(v) => setE({ ...e, tipos: v })}
                 />
@@ -422,10 +432,7 @@ function NovoInventario({
               <fieldset className="grupo-editor">
                 <legend>Departamento</legend>
                 <Chips
-                  opcoes={op.departamentos.map((t) => ({
-                    valor: t,
-                    rotulo: t,
-                  }))}
+                  opcoes={comContagem(op.departamentos)}
                   valor={e.departamentos}
                   aoMudar={(v) => setE({ ...e, departamentos: v })}
                 />
@@ -439,39 +446,39 @@ function NovoInventario({
               >
                 <Search size={16} />
                 <input
-                  placeholder="Buscar SKU ou descrição para incluir"
+                  placeholder="Buscar entre os produtos expostos"
                   value={busca}
                   onChange={(x) => setBusca(x.target.value)}
                 />
               </div>
               {achados.length > 0 && (
                 <div className="chips">
-                  {achados
-                    .filter((p) => !e.produto_ids.includes(p.id))
-                    .map((p) => (
-                      <button
-                        type="button"
-                        key={p.id}
-                        className="chip"
-                        onClick={() => {
-                          setProdutos([...produtos, p]);
-                          setE({ ...e, produto_ids: [...e.produto_ids, p.id] });
-                        }}
-                      >
-                        <Plus size={12} /> {p.sku} · {p.descricao}
-                      </button>
-                    ))}
+                  {achados.map((p) => (
+                    <button
+                      type="button"
+                      key={p.id}
+                      className="chip"
+                      onClick={() => {
+                        setE({ ...e, produto_ids: [...e.produto_ids, p.id] });
+                        setBusca("");
+                      }}
+                    >
+                      <Plus size={12} /> {p.sku} · {p.descricao} ({qtd(p.qtd_em_loja)})
+                    </button>
+                  ))}
                 </div>
               )}
-              {produtos.length > 0 && (
+              {termo.length >= 2 && !achados.length && (
+                <p className="nota">Nenhum produto exposto com “{busca}”.</p>
+              )}
+              {escolhidos.length > 0 && (
                 <div className="chips">
-                  {produtos.map((p) => (
+                  {escolhidos.map((p) => (
                     <button
                       type="button"
                       key={p.id}
                       className="chip ativo"
                       onClick={() => {
-                        setProdutos(produtos.filter((x) => x.id !== p.id));
                         setE({
                           ...e,
                           produto_ids: e.produto_ids.filter((x) => x !== p.id),
@@ -490,8 +497,10 @@ function NovoInventario({
           <div className="aviso-escopo">
             <b>{previa.escopo_texto}</b>
             <span>
-              {previa.produtos} produto(s) no escopo · {previa.no_mostruario}{" "}
-              com saldo no Mostruário desta filial ({qtd(previa.qtd_em_loja)})
+              {previa.no_mostruario
+                ? `${previa.no_mostruario} produto(s) expostos para contar (${qtd(previa.qtd_em_loja)} no sistema).`
+                : "Nenhum produto exposto no sistema."}{" "}
+              Produtos achados na loja que não constam também podem ser lançados.
             </span>
           </div>
         )}
