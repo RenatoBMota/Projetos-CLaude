@@ -49,6 +49,7 @@ interface Previa {
   filiais: { codigo: string; nome: string; linhas: number }[];
   produtos_novos: number;
   ja_importado: { criado_em: string; usuario: string } | null;
+  filiais_zeradas: { codigo: string; nome: string }[];
   amostra: Record<string, unknown>[];
   importado: boolean;
   avaliacoes?: { filial_id: number; analisados: number; elegiveis: number }[];
@@ -122,6 +123,10 @@ function Estoque() {
               Planilha .xlsx ou .csv com <b>filial, sku, quantidade</b> e, se tiver, unidade, curva, custo, ultima_entrada,
               descricao, fornecedor e departamento. O sistema valida, mostra a prévia e só grava quando você confirmar.
             </p>
+            <p className="nota">
+              Cada importação substitui todo o estoque anterior: o que não estiver na planilha nova passa a não ter
+              estoque. Suba sempre a planilha completa, com todas as filiais.
+            </p>
           </div>
           <div className="botoes">
             <button className="pequeno" onClick={() => baixar("/api/exposicao/estoque/modelo", "modelo_estoque.xlsx")}>
@@ -157,6 +162,15 @@ function Estoque() {
             {previa.ja_importado && (
               <div className="erro">
                 Este arquivo já foi importado em {dataHora(previa.ja_importado.criado_em)} por {previa.ja_importado.usuario}.
+              </div>
+            )}
+            {previa.filiais_zeradas?.length > 0 && (
+              <div className="aviso-escopo">
+                <b>
+                  {previa.filiais_zeradas.length === 1 ? "Uma filial ficará" : `${previa.filiais_zeradas.length} filiais ficarão`} sem
+                  estoque: {previa.filiais_zeradas.map((f) => f.nome).join(", ")}
+                </b>
+                <span>Elas têm estoque hoje, mas não estão nesta planilha. Se não for isso, use a planilha com todas as filiais.</span>
               </div>
             )}
             <div className="dados">

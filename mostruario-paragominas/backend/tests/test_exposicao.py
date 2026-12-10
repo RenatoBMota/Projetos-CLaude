@@ -350,3 +350,18 @@ def test_parametros_e_feriados(modulo):
     prazo = date.fromisoformat(sol["prazo"])
     assert prazo > proximo and prazo.weekday() < 5
 
+
+
+def test_nova_planilha_substitui_todo_estoque(modulo):
+    k = modulo
+    assert _importar(k, k["planilha"]).json()["importado"]
+    assert ("BEL", "P1") in _itens(k)
+    nova = _planilha([("PGM", "P1", 60, "M2", "A", 50, None, None, None)])
+    previa = _importar(k, nova, confirmar=False).json()
+    assert [f["codigo"] for f in previa["filiais_zeradas"]] == ["BEL"]
+    assert _importar(k, nova).json()["importado"]
+    itens = _itens(k)
+    assert set(itens) == {("PGM", "P1")}  # P2, N1 e Belém saíram com a planilha anterior
+    assert float(itens[("PGM", "P1")]["quantidade"]) == 60
+    r = k["c"].get(f"/api/produtos/{itens[('PGM', 'P1')]['produto_id']}/ficha", headers=k["admin"]).json()
+    assert [e["filial_codigo"] for e in r["estoque"]] == ["PGM"]

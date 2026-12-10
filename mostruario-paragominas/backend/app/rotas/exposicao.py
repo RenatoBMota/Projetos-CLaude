@@ -343,9 +343,15 @@ def importar_estoque(arquivo: UploadFile, data_referencia: date | None = Form(No
         """SELECT i.criado_em, i.arquivo, u.nome AS usuario FROM estoque_importacoes i
            JOIN usuarios u ON u.id = i.usuario_id WHERE i.hash = %s""", (hash_arquivo,)).fetchone()
     a = _analisar_estoque(conn, conteudo, arquivo.filename or "")
+    # A planilha nova substitui todo o estoque anterior: filial que não vier nela fica sem estoque.
+    novas = {f["codigo"] for f in a["filiais"]}
+    sem_estoque = [r for r in conn.execute(
+        """SELECT DISTINCT f.id, f.codigo, f.nome FROM estoque_posicoes e JOIN filiais f ON f.id = e.filial_id
+           ORDER BY f.codigo""") if r["codigo"].upper() not in novas]
     resumo = {"linhas": len(a["validas"]) + len(a["erros"]), "validas": len(a["validas"]), "erros": a["erros"][:500],
               "total_erros": len(a["erros"]), "filiais": a["filiais"], "produtos_novos": a["produtos_novos"],
               "ja_importado": anterior,
+              "filiais_zeradas": [{"codigo": r["codigo"], "nome": r["nome"]} for r in sem_estoque],
               "amostra": [{k: v for k, v in x.items() if k in ("linha", "filial", "sku", "descricao", "quantidade",
                                                               "unidade", "curva_abc", "custo_unitario",
                                                               "ultima_entrada")} for x in a["validas"][:8]]}
@@ -386,6 +392,7 @@ def importar_estoque(arquivo: UploadFile, data_referencia: date | None = Form(No
            VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id""",
         (arquivo.filename or "estoque", hash_arquivo, data_referencia or date.today(), len(a["validas"]),
          len(a["erros"]), filiais, usuario["id"])).fetchone()["id"]
+    conn.execute("DELETE FROM estoque_posicoes")
     with conn.cursor() as cur:
         cur.executemany(
             """INSERT INTO estoque_posicoes (importacao_id, filial_id, produto_id, quantidade, unidade, curva_abc,
@@ -393,8 +400,11 @@ def importar_estoque(arquivo: UploadFile, data_referencia: date | None = Form(No
             [(imp, v["filial_id"], produtos[v["sku"].upper()], v["quantidade"], v["unidade"], v["curva_abc"],
               v["custo_unitario"], v["ultima_entrada"]) for v in a["validas"]])
     avaliacoes = [motor.processar(conn, f, usuario["id"], imp) for f in filiais]
+    # Filiais que saíram da planilha: o motor roda sem estoque e limpa os elegíveis delas.
+    avaliacoes += [motor.processar(conn, r["id"], usuario["id"], imp) for r in sem_estoque]
     auditar(conn, usuario["id"], "estoque_importacoes", imp, "importar",
-            depois={"arquivo": arquivo.filename, "linhas": len(a["validas"]), "ignoradas": len(a["erros"])})
+            depois={"arquivo": arquivo.filename, "linhas": len(a["validas"]), "ignoradas": len(a["erros"]),
+                    "filiais_zeradas": [r["codigo"] for r in sem_estoque]})
     return {**resumo, "importado": True, "importacao_id": imp, "avaliacoes": avaliacoes}
 
 

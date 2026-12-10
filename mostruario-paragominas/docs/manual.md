@@ -348,6 +348,10 @@ responsável pela exposição, gestor de filial, consulta) vê apenas esse menu.
    (CODFILIAL, CODPROD, QTESTGER, CUSTOULT, DTULTENT…). O sistema mostra uma
    prévia com as linhas com erro, que são ignoradas, e só grava quando você
    confirma. O mesmo arquivo não pode ser importado duas vezes.
+   **Cada importação substitui todo o estoque anterior**: produto ou filial que
+   não estiver na planilha nova fica sem estoque e sai das pendências. Por isso,
+   suba sempre a planilha completa, com todas as filiais. Se alguma filial que tem
+   estoque hoje não estiver no arquivo, a prévia avisa antes de você confirmar.
 2. **Políticas** (Configuração › Estoque e políticas › Políticas) — dizem quais produtos devem estar
    expostos. Dentro de um grupo todas as condições valem juntas (**E**); entre
    grupos basta um (**OU**). Exemplo: "curva A ou B **e** estoque acima de 10"
