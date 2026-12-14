@@ -15,6 +15,7 @@ import {
   Settings,
   Store,
   Sun,
+  Users,
   Warehouse,
   WifiOff,
 } from "lucide-react";
@@ -158,6 +159,9 @@ export function Layout() {
 
   const relatorios = temPerfil(usuario, ...PERFIS_RELATORIOS) || exposicao;
   const admin = temPerfil(usuario, ...PERFIS_CONFIGURACAO);
+  const gerenciaUsuarios = temPerfil(usuario, "admin");
+  const emUsuarios = local.pathname.startsWith("/configuracao/usuarios");
+  const classeConfig = ({ isActive }: { isActive: boolean }) => (isActive && !emUsuarios ? "active" : "");
   const requisitante = temPerfil(usuario, ...PERFIS_REQUISITANTE);
   const IconeTema = tema === "escuro" ? Moon : tema === "claro" ? Sun : Monitor;
   const rotuloTema =
@@ -225,8 +229,13 @@ export function Layout() {
             </NavLink>
           )}
           {admin && (
-            <NavLink to="/configuracao">
+            <NavLink to="/configuracao" className={classeConfig}>
               <Settings size={18} /> Configuração
+            </NavLink>
+          )}
+          {gerenciaUsuarios && (
+            <NavLink to="/configuracao/usuarios">
+              <Users size={18} /> Usuários
             </NavLink>
           )}
         </nav>
@@ -371,8 +380,13 @@ export function Layout() {
               </NavLink>
             )}
             {admin && (
-              <NavLink to="/configuracao">
+              <NavLink to="/configuracao" className={classeConfig}>
                 <Settings size={20} /> Configuração
+              </NavLink>
+            )}
+            {gerenciaUsuarios && (
+              <NavLink to="/configuracao/usuarios">
+                <Users size={20} /> Usuários
               </NavLink>
             )}
             <hr />

@@ -236,7 +236,7 @@ para ela.
   (.xlsx ou .csv). Baixe a planilha modelo para ver as colunas. Produtos já
   existentes são atualizados pelo SKU. Se alguma linha tiver erro, nada é
   gravado e o sistema mostra as linhas a corrigir.
-- **Usuários** — crie os usuários com uma senha temporária e marque os perfis:
+- **Usuários** (também direto no menu lateral, em Gestão › Usuários; no celular, em Mais) — crie os usuários com uma senha temporária e marque os perfis:
 
 | Perfil | Pode |
 |---|---|
