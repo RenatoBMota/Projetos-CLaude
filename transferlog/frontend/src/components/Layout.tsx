@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { NavLink } from "react-router-dom";
+import { NavLink, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { api } from "../api/client";
+import { IconMenu, IconX } from "./icons";
 
 interface DadosAtencao {
   atrasadas: unknown[];
@@ -11,9 +12,10 @@ interface DadosAtencao {
 
 export function Layout({ children }: { children: ReactNode }) {
   const { usuario, logout } = useAuth();
-  const isGerencial = usuario?.perfil === "ADMINISTRADOR" || usuario?.perfil === "SUPERVISOR" || usuario?.perfil === "AUDITORIA";
+  const location = useLocation();
   const isAdmin = usuario?.perfil === "ADMINISTRADOR";
   const [alertaCount, setAlertaCount] = useState(0);
+  const [menuAberto, setMenuAberto] = useState(false);
 
   useEffect(() => {
     api
@@ -22,50 +24,67 @@ export function Layout({ children }: { children: ReactNode }) {
       .catch(() => {});
   }, []);
 
+  useEffect(() => {
+    setMenuAberto(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (!menuAberto) return;
+    function aoTeclar(e: KeyboardEvent) {
+      if (e.key === "Escape") setMenuAberto(false);
+    }
+    document.addEventListener("keydown", aoTeclar);
+    return () => document.removeEventListener("keydown", aoTeclar);
+  }, [menuAberto]);
+
+  const navegacao = (
+    <nav onClick={() => setMenuAberto(false)}>
+      <NavLink to="/" end>Painel</NavLink>
+      <NavLink to="/atencao" style={{ display: "flex", alignItems: "center", gap: 6 }}>
+        Atenção
+        {alertaCount > 0 && (
+          <span
+            style={{
+              background: "var(--danger, #dc2626)",
+              color: "#fff",
+              borderRadius: 999,
+              fontSize: 11,
+              padding: "1px 7px",
+              fontWeight: 600,
+            }}
+          >
+            {alertaCount}
+          </span>
+        )}
+      </NavLink>
+      <NavLink to="/transferencias">Transferências</NavLink>
+      <NavLink to="/upload">Upload de Nota</NavLink>
+      <NavLink to="/protocolos">Protocolos</NavLink>
+      <NavLink to="/relatorio">Relatório</NavLink>
+      {isAdmin && <NavLink to="/cadastros">Cadastros</NavLink>}
+    </nav>
+  );
+
   return (
     <div className="app-shell">
-      <aside className="sidebar">
-        <h1 style={{ fontSize: 18 }}>TransferLog</h1>
-        <nav>
-          <span className="nav-section-label">Operação</span>
-          <NavLink to="/" end>Painel</NavLink>
-          <NavLink to="/atencao" style={{ display: "flex", alignItems: "center", gap: 6 }}>
-            Atenção
-            {alertaCount > 0 && (
-              <span
-                style={{
-                  background: "var(--danger, #dc2626)",
-                  color: "#fff",
-                  borderRadius: 999,
-                  fontSize: 11,
-                  padding: "1px 7px",
-                  fontWeight: 600,
-                }}
-              >
-                {alertaCount}
-              </span>
-            )}
-          </NavLink>
-          <NavLink to="/transferencias">Transferências</NavLink>
-          <NavLink to="/upload">Upload de Nota</NavLink>
+      <header className="topbar">
+        <button className="topbar__menu-btn" aria-label="Abrir menu" onClick={() => setMenuAberto(true)}>
+          <IconMenu />
+        </button>
+        <strong>TransferLog</strong>
+        {alertaCount > 0 && <span className="topbar__badge">{alertaCount}</span>}
+      </header>
 
-          <span className="nav-section-label">Protocolos</span>
-          <NavLink to="/protocolos">Protocolos</NavLink>
-          <NavLink to="/protocolos/backlog">Backlog de produtos</NavLink>
-          <NavLink to="/protocolos/importar">Importar solicitação</NavLink>
+      {menuAberto && <div className="sidebar-overlay" onClick={() => setMenuAberto(false)} />}
 
-          <span className="nav-section-label">Relatórios</span>
-          <NavLink to="/relatorio">Relatório</NavLink>
-          {isGerencial && <NavLink to="/dashboard-gerencial">Dashboard gerencial</NavLink>}
-          {isGerencial && <NavLink to="/relatorios-gerenciais">Relatórios gerenciais</NavLink>}
-
-          {isAdmin && (
-            <>
-              <span className="nav-section-label">Administração</span>
-              <NavLink to="/cadastros">Cadastros</NavLink>
-            </>
-          )}
-        </nav>
+      <aside className={`sidebar${menuAberto ? " sidebar--aberta" : ""}`}>
+        <div className="sidebar__header">
+          <h1 style={{ fontSize: 18, margin: 0 }}>TransferLog</h1>
+          <button className="sidebar__fechar" aria-label="Fechar menu" onClick={() => setMenuAberto(false)}>
+            <IconX size={18} />
+          </button>
+        </div>
+        {navegacao}
         <div style={{ marginTop: 24, fontSize: 13, color: "var(--text-muted)" }}>
           <div>{usuario?.nome}</div>
           <div>{usuario?.perfil}</div>

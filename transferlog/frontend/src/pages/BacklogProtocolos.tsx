@@ -4,6 +4,8 @@ import type { BacklogProtocolos as BacklogProtocolosData } from "../api/types";
 import { KpiTile, type Tom } from "../components/KpiTile";
 import { BarraHorizontal, type ItemBarra } from "../components/charts/BarraHorizontal";
 import { IconClipboard, IconClipboardCheck, IconClock, IconLayers } from "../components/icons";
+import { Tabs } from "../components/Tabs";
+import { PROTOCOLOS_TABS } from "../navTabs";
 import { formatarData } from "../utils/formatar";
 
 function tomIdade(dias: number): Tom {
@@ -33,6 +35,7 @@ export function BacklogProtocolos() {
   return (
     <div>
       <h1>Backlog de produtos</h1>
+      <Tabs itens={PROTOCOLOS_TABS} />
 
       <div className="kpi-row">
         <KpiTile icone={<IconClipboard />} tom="warn" valor={dados.skusPendentes} label="SKUs pendentes" />

@@ -4,6 +4,8 @@ import { formatarDuracao, formatarMoeda } from "../utils/formatar";
 import { KpiTile } from "../components/KpiTile";
 import { Meter } from "../components/charts/Meter";
 import { BarraHorizontal, type ItemBarra } from "../components/charts/BarraHorizontal";
+import { Tabs } from "../components/Tabs";
+import { relatoriosTabs } from "../navTabs";
 import {
   IconBox,
   IconClipboard,
@@ -95,6 +97,7 @@ export function DashboardGerencial() {
 
   return (
     <div>
+      <Tabs itens={relatoriosTabs(true)} />
       <div className="dashboard-toolbar">
         <h1>Dashboard gerencial</h1>
         <div className="dashboard-toolbar__filtros">

@@ -3,6 +3,8 @@ import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
 import { StatusBadgeProtocolo } from "../components/StatusBadge";
 import { Pagination } from "../components/Pagination";
+import { Tabs } from "../components/Tabs";
+import { PROTOCOLOS_TABS } from "../navTabs";
 import { nomeUnidade, type Protocolo, type StatusProtocolo, type TipoProtocolo, type Unidade } from "../api/types";
 import { formatarDataHora } from "../utils/formatar";
 
@@ -94,6 +96,7 @@ export function FilaProtocolos() {
   return (
     <div>
       <h1>Protocolos de solicitação</h1>
+      <Tabs itens={PROTOCOLOS_TABS} />
 
       <div className="card">
         <div className="form-row">

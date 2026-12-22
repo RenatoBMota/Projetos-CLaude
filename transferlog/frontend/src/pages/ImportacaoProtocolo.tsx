@@ -3,6 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { api, ApiError } from "../api/client";
 import { nomeUnidade, type PreviaImportacaoProtocolo, type Protocolo, type TipoProtocolo, type Unidade } from "../api/types";
 import { Button } from "../components/Button";
+import { Tabs } from "../components/Tabs";
+import { PROTOCOLOS_TABS } from "../navTabs";
 import { useToast } from "../context/ToastContext";
 
 export function ImportacaoProtocolo() {
@@ -173,6 +175,7 @@ export function ImportacaoProtocolo() {
   return (
     <div>
       <h1>Importar solicitação de transferência</h1>
+      <Tabs itens={PROTOCOLOS_TABS} />
       {erro && <div className="error-box">{erro}</div>}
       <div
         className={`dropzone ${dragOver ? "dragover" : ""}`}

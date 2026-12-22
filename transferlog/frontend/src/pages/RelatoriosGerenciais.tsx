@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api/client";
+import { Tabs } from "../components/Tabs";
+import { relatoriosTabs } from "../navTabs";
 import { formatarData, formatarDuracao, formatarMoeda } from "../utils/formatar";
 
 interface CustoFreteItem {
@@ -144,6 +146,7 @@ export function RelatoriosGerenciais() {
 
   return (
     <div>
+      <Tabs itens={relatoriosTabs(true)} />
       <div className="dashboard-toolbar">
         <h1>Relatórios gerenciais</h1>
         <div className="dashboard-toolbar__filtros">

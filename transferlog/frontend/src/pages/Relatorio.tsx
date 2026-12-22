@@ -2,7 +2,10 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api/client";
 import { StatusBadge } from "../components/StatusBadge";
-import { nomeUnidade, type StatusTransferencia, type Transferencia } from "../api/types";
+import { Tabs } from "../components/Tabs";
+import { useAuth } from "../context/AuthContext";
+import { relatoriosTabs } from "../navTabs";
+import { ehPerfilGerencial, nomeUnidade, type StatusTransferencia, type Transferencia } from "../api/types";
 import { formatarDataHora } from "../utils/formatar";
 
 const STATUS_OPCOES: { valor: StatusTransferencia; label: string }[] = [
@@ -18,6 +21,8 @@ const STATUS_OPCOES: { valor: StatusTransferencia; label: string }[] = [
 ];
 
 export function Relatorio() {
+  const { usuario } = useAuth();
+  const isGerencial = ehPerfilGerencial(usuario?.perfil);
   const [codigoProduto, setCodigoProduto] = useState("");
   const [status, setStatus] = useState<StatusTransferencia | "">("");
   const [dataInicio, setDataInicio] = useState("");
@@ -48,6 +53,7 @@ export function Relatorio() {
   return (
     <div>
       <h1>Relatório de Transferências</h1>
+      <Tabs itens={relatoriosTabs(isGerencial)} />
       {erro && <div className="error-box">{erro}</div>}
 
       <div className="card">

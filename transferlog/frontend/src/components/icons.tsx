@@ -101,3 +101,22 @@ export function IconLayers({ size = 20 }: IconProps) {
     </svg>
   );
 }
+
+export function IconMenu({ size = 20 }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" {...base}>
+      <path d="M3.5 6.5h17" />
+      <path d="M3.5 12h17" />
+      <path d="M3.5 17.5h17" />
+    </svg>
+  );
+}
+
+export function IconX({ size = 20 }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" {...base}>
+      <path d="M5 5l14 14" />
+      <path d="M19 5 5 19" />
+    </svg>
+  );
+}

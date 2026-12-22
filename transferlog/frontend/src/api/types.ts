@@ -8,6 +8,10 @@ export type Perfil =
   | "ANALISTA"
   | "AUDITORIA";
 
+export function ehPerfilGerencial(perfil: Perfil | undefined): boolean {
+  return perfil === "ADMINISTRADOR" || perfil === "SUPERVISOR" || perfil === "AUDITORIA";
+}
+
 export type StatusTransferencia =
   | "PENDENTE_SEPARACAO"
   | "EM_SEPARACAO"
