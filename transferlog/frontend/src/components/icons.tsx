@@ -102,6 +102,15 @@ export function IconLayers({ size = 20 }: IconProps) {
   );
 }
 
+export function IconTrendUp({ size = 20 }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" {...base}>
+      <path d="M3.5 16.5 10 10l4 4 6.5-7" />
+      <path d="M16 7h4.5v4.5" />
+    </svg>
+  );
+}
+
 export function IconMenu({ size = 20 }: IconProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" {...base}>

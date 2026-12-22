@@ -1,0 +1,121 @@
+import { useRef, useState } from "react";
+
+export interface PontoTendencia {
+  data: string;
+  valor: number;
+}
+
+interface TrendChartProps {
+  pontos: PontoTendencia[];
+  formatarValor?: (v: number) => string;
+  vazio?: string;
+}
+
+const VB_W = 640;
+const VB_H = 200;
+const MARGEM = { topo: 14, baixo: 26, esquerda: 38, direita: 10 };
+const PLOT_X0 = MARGEM.esquerda;
+const PLOT_X1 = VB_W - MARGEM.direita;
+const PLOT_Y0 = MARGEM.topo;
+const PLOT_Y1 = VB_H - MARGEM.baixo;
+const PLOT_W = PLOT_X1 - PLOT_X0;
+const PLOT_H = PLOT_Y1 - PLOT_Y0;
+
+function dataCurta(iso: string): string {
+  const [, mes, dia] = iso.split("-");
+  return `${dia}/${mes}`;
+}
+
+export function TrendChart({ pontos, formatarValor = (v) => String(v), vazio = "Sem dados no período" }: TrendChartProps) {
+  const svgRef = useRef<SVGSVGElement>(null);
+  const [hoverIndex, setHoverIndex] = useState<number | null>(null);
+
+  if (pontos.length === 0) {
+    return <p style={{ color: "var(--text-muted)" }}>{vazio}</p>;
+  }
+
+  const n = pontos.length;
+  const maxValor = Math.max(...pontos.map((p) => p.valor), 1);
+  const domainMax = maxValor * 1.2;
+
+  function x(i: number): number {
+    return n === 1 ? (PLOT_X0 + PLOT_X1) / 2 : PLOT_X0 + (i / (n - 1)) * PLOT_W;
+  }
+  function y(valor: number): number {
+    return PLOT_Y1 - (valor / domainMax) * PLOT_H;
+  }
+
+  const linha = pontos.map((p, i) => `${i === 0 ? "M" : "L"}${x(i).toFixed(1)},${y(p.valor).toFixed(1)}`).join(" ");
+  const area = `${linha} L${x(n - 1).toFixed(1)},${PLOT_Y1} L${x(0).toFixed(1)},${PLOT_Y1} Z`;
+
+  const ticksY = [0, 0.5, 1].map((f) => ({
+    y: PLOT_Y1 - f * PLOT_H,
+    valor: Math.round(domainMax * f),
+  }));
+
+  const indicesEixoX =
+    n <= 5 ? pontos.map((_, i) => i) : [0, Math.round((n - 1) / 4), Math.round((n - 1) / 2), Math.round((3 * (n - 1)) / 4), n - 1];
+
+  function aoMover(e: React.PointerEvent<SVGSVGElement>) {
+    const rect = svgRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const fracao = (e.clientX - rect.left) / rect.width;
+    const vbX = fracao * VB_W;
+    const i = Math.round(((vbX - PLOT_X0) / PLOT_W) * (n - 1));
+    setHoverIndex(Math.min(Math.max(i, 0), n - 1));
+  }
+
+  const hover = hoverIndex !== null ? pontos[hoverIndex] : null;
+  const hoverPctLeft = hoverIndex !== null ? (x(hoverIndex) / VB_W) * 100 : 0;
+
+  return (
+    <div className="trend-chart">
+      <svg
+        ref={svgRef}
+        viewBox={`0 0 ${VB_W} ${VB_H}`}
+        preserveAspectRatio="none"
+        className="trend-chart__svg"
+        onPointerMove={aoMover}
+        onPointerLeave={() => setHoverIndex(null)}
+      >
+        {ticksY.map((t) => (
+          <g key={t.y}>
+            <line x1={PLOT_X0} x2={PLOT_X1} y1={t.y} y2={t.y} className="trend-chart__grid" />
+            <text x={PLOT_X0 - 8} y={t.y + 3} textAnchor="end" className="trend-chart__tick">
+              {t.valor}
+            </text>
+          </g>
+        ))}
+
+        {indicesEixoX.map((i) => (
+          <text key={i} x={x(i)} y={VB_H - 8} textAnchor="middle" className="trend-chart__tick">
+            {dataCurta(pontos[i].data)}
+          </text>
+        ))}
+
+        <path d={area} className="trend-chart__area" />
+        <path d={linha} className="trend-chart__linha" />
+
+        {hoverIndex !== null && (
+          <>
+            <line x1={x(hoverIndex)} x2={x(hoverIndex)} y1={PLOT_Y0} y2={PLOT_Y1} className="trend-chart__crosshair" />
+            <circle cx={x(hoverIndex)} cy={y(pontos[hoverIndex].valor)} r={4.5} className="trend-chart__ponto" />
+          </>
+        )}
+      </svg>
+
+      {hover && (
+        <div
+          className="trend-chart__tooltip"
+          style={{
+            left: `${hoverPctLeft}%`,
+            transform: hoverPctLeft > 80 ? "translateX(-100%)" : hoverPctLeft < 20 ? "translateX(0)" : "translateX(-50%)",
+          }}
+        >
+          <strong>{formatarValor(hover.valor)}</strong>
+          <span>{dataCurta(hover.data)}</span>
+        </div>
+      )}
+    </div>
+  );
+}

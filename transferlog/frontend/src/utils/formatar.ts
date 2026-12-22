@@ -1,3 +1,5 @@
+import type { CSSProperties } from "react";
+
 function pad(n: number): string {
   return String(n).padStart(2, "0");
 }
@@ -36,4 +38,12 @@ export function formatarDuracao(horasDecimais: number | null): string {
 /** Formata um valor numérico (ou string decimal) como moeda BRL. */
 export function formatarMoeda(valor: string | number): string {
   return Number(valor).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+}
+
+/** Estilo inline de "data bar" (estilo Excel/Power BI): preenche a célula da
+ * tabela proporcionalmente ao percentual, com a mesma cor de tom usada nos badges. */
+export function estiloBarraDados(percentual: number, tom: "ok" | "warn" | "danger" | "accent"): CSSProperties {
+  const pct = Math.max(0, Math.min(100, percentual));
+  const cor = `var(--${tom}-bg)`;
+  return { background: `linear-gradient(to right, ${cor} ${pct}%, transparent ${pct}%)` };
 }

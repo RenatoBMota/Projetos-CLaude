@@ -14,6 +14,18 @@ const STATUS_EM_ABERTO: StatusTransferencia[] = [
 const HORAS_RISCO = 6;
 const HORAS_PARADA = 24;
 
+const LABEL_STATUS_ABERTO: Record<StatusTransferencia, string> = {
+  PENDENTE_SEPARACAO: "Pendente de separação",
+  EM_SEPARACAO: "Em separação",
+  CARREGADO: "Carregado",
+  EM_TRANSITO: "Em trânsito",
+  RECEBIDO: "Aguardando conferência",
+  CONFERIDO_OK: "Recebido OK",
+  CONFERIDO_DIVERGENTE: "Recebido com divergência",
+  FINALIZADO: "Finalizado",
+  CANCELADO: "Cancelado",
+};
+
 /**
  * Transferências em aberto que precisam de atenção agora: atrasadas (prazo já
  * estourou), em risco (prazo vence nas próximas horas) ou paradas há muito
@@ -163,6 +175,12 @@ export async function dashboardGerencial(dataInicio: Date, dataFim: Date) {
   const emAberto = todas.filter((t) => STATUS_EM_ABERTO.includes(t.status));
   const atrasadas = emAberto.filter((t) => t.prazoPrevisto.getTime() < agora.getTime());
 
+  const abertasPorStatus = STATUS_EM_ABERTO.map((status) => ({
+    status,
+    label: LABEL_STATUS_ABERTO[status],
+    quantidade: emAberto.filter((t) => t.status === status).length,
+  }));
+
   const atrasadasPorOrigem = agrupar(atrasadas, (t) => nomeUnidade(t.origem));
   const atrasadasPorDestino = agrupar(atrasadas, (t) => nomeUnidade(t.destino));
 
@@ -258,6 +276,7 @@ export async function dashboardGerencial(dataInicio: Date, dataFim: Date) {
 
   const heatmapRotas = agruparAtrasoPorRota(atrasadas);
   const valorPorRota = agruparValorPorRota(todas);
+  const serieDiaria = serieDiariaTransferencias(todas, dataInicio, dataFim);
 
   return {
     totalTransferenciasPeriodo: todas.length,
@@ -288,7 +307,34 @@ export async function dashboardGerencial(dataInicio: Date, dataFim: Date) {
     valorFreteTotal,
     heatmapRotasCriticas: heatmapRotas,
     valorPorRota,
+    serieDiaria,
+    abertasPorStatus,
   };
+}
+
+/** Quantidade de transferências criadas (dataPedido) por dia, sem buracos no eixo —
+ * dias sem nenhuma transferência entram com quantidade 0 para o gráfico de tendência
+ * não ligar dias não-adjacentes como se fossem seguidos. */
+function serieDiariaTransferencias(
+  todas: Array<{ dataPedido: Date }>,
+  dataInicio: Date,
+  dataFim: Date,
+): Array<{ data: string; quantidade: number }> {
+  const contagem: Record<string, number> = {};
+  for (const t of todas) {
+    const chave = t.dataPedido.toISOString().slice(0, 10);
+    contagem[chave] = (contagem[chave] ?? 0) + 1;
+  }
+
+  const serie: Array<{ data: string; quantidade: number }> = [];
+  const cursor = new Date(Date.UTC(dataInicio.getUTCFullYear(), dataInicio.getUTCMonth(), dataInicio.getUTCDate()));
+  const fim = new Date(Date.UTC(dataFim.getUTCFullYear(), dataFim.getUTCMonth(), dataFim.getUTCDate()));
+  while (cursor.getTime() <= fim.getTime()) {
+    const chave = cursor.toISOString().slice(0, 10);
+    serie.push({ data: chave, quantidade: contagem[chave] ?? 0 });
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+  }
+  return serie;
 }
 
 function agrupar<T>(

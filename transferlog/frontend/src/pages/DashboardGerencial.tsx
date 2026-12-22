@@ -4,16 +4,19 @@ import { formatarDuracao, formatarMoeda } from "../utils/formatar";
 import { KpiTile } from "../components/KpiTile";
 import { Meter } from "../components/charts/Meter";
 import { BarraHorizontal, type ItemBarra } from "../components/charts/BarraHorizontal";
+import { BarraSegmentada } from "../components/charts/BarraSegmentada";
+import { TrendChart } from "../components/charts/TrendChart";
+import { SectionHeader } from "../components/SectionHeader";
 import { Tabs } from "../components/Tabs";
 import { relatoriosTabs } from "../navTabs";
 import {
-  IconBox,
-  IconClipboard,
+  IconAlertTriangle,
+  IconClipboardCheck,
   IconClock,
   IconDollar,
   IconLayers,
-  IconClipboardCheck,
   IconTarget,
+  IconTrendUp,
   IconTruck,
 } from "../components/icons";
 
@@ -40,6 +43,8 @@ interface DashboardGerencialData {
   valorFreteTotal: number;
   heatmapRotasCriticas: Array<{ rota: string; quantidadeAtrasos: number }>;
   valorPorRota: Array<{ rota: string; valor: number }>;
+  serieDiaria: Array<{ data: string; quantidade: number }>;
+  abertasPorStatus: Array<{ status: string; label: string; quantidade: number }>;
 }
 
 function paraInputDate(d: Date): string {
@@ -95,6 +100,19 @@ export function DashboardGerencial() {
   if (erro) return <div className="error-box">{erro}</div>;
   if (!dados) return <p>Carregando...</p>;
 
+  const otif = dados.otifGeralPercentual;
+  const tomGeral = otif === null ? "warn" : tomOtif(otif);
+
+  const itensTempos: ItemBarra[] = [
+    { chave: "separacao", label: "Separação", valor: dados.tempoMedioSeparacaoHoras },
+    { chave: "faturamento", label: "Faturamento → carregamento", valor: dados.tempoMedioFaturamentoCarregamentoHoras },
+    { chave: "transito", label: "Em trânsito", valor: dados.tempoMedioTransitoHoras },
+    { chave: "conferencia", label: "Conferência", valor: dados.tempoMedioConferenciaHoras },
+    { chave: "total", label: "Pedido → finalização", valor: dados.tempoMedioPedidoFinalizacaoHoras },
+  ]
+    .filter((i): i is { chave: string; label: string; valor: number } => i.valor !== null)
+    .map((i) => ({ label: i.label, valor: i.valor, valorExibido: formatarDuracao(i.valor) }));
+
   return (
     <div>
       <Tabs itens={relatoriosTabs(true)} />
@@ -114,25 +132,13 @@ export function DashboardGerencial() {
 
       <div className="kpi-row">
         <KpiTile icone={<IconLayers />} tom="accent" valor={dados.transferenciasEmAberto} label="Em aberto" />
-        <KpiTile
-          icone={<IconTarget />}
-          tom={dados.otifGeralPercentual === null ? "warn" : tomOtif(dados.otifGeralPercentual)}
-          valor={dados.otifGeralPercentual === null ? "—" : `${dados.otifGeralPercentual.toFixed(1)}%`}
-          label="OTIF geral"
-        >
-          <Meter percentual={dados.otifGeralPercentual} />
-        </KpiTile>
-        <KpiTile icone={<IconClock />} tom="accent" valor={formatarDuracao(dados.tempoMedioFaturamentoCarregamentoHoras)} label="Faturamento → carregamento" />
-        <KpiTile icone={<IconTruck />} tom="accent" valor={formatarDuracao(dados.tempoMedioTransitoHoras)} label="Tempo em trânsito" />
-        <KpiTile icone={<IconClipboard />} tom="accent" valor={formatarDuracao(dados.tempoMedioSeparacaoHoras)} label="Tempo de separação" />
-        <KpiTile icone={<IconClipboardCheck />} tom="accent" valor={formatarDuracao(dados.tempoMedioConferenciaHoras)} label="Tempo de conferência" />
+        <KpiTile icone={<IconTruck />} tom="accent" valor={dados.totalTransferenciasPeriodo} label="Total no período" />
         <KpiTile
           icone={<IconDollar />}
           tom="accent"
           valor={dados.valorFinanceiroTransferenciasPendentes.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
           label="Valor pendente"
         />
-        <KpiTile icone={<IconClock />} tom="accent" valor={formatarDuracao(dados.tempoMedioPedidoFinalizacaoHoras)} label="Pedido → finalização" />
         <KpiTile
           icone={<IconDollar />}
           tom="accent"
@@ -141,105 +147,102 @@ export function DashboardGerencial() {
         />
       </div>
 
-      <div className="dashboard-gerencial-columns">
-        <div className="dashboard-gerencial-column">
-          <RankingCard
-            titulo="OTIF por filial"
-            itens={dados.otifPorFilial.map((f) => ({
-              label: f.nome,
-              valor: f.percentual,
-              valorExibido: `${f.percentual.toFixed(0)}% (${f.total})`,
-              tom: tomOtif(f.percentual),
-            }))}
-          />
-          <RankingCard
-            titulo="On Time por filial (transporte)"
-            itens={dados.onTimePorFilial.map((f) => ({
-              label: f.nome,
-              valor: f.percentual,
-              valorExibido: `${f.percentual.toFixed(0)}% (${f.total})`,
-              tom: tomOtif(f.percentual),
-            }))}
-          />
-          <RankingCard
-            titulo="In Full por filial (separação)"
-            itens={dados.inFullPorFilial.map((f) => ({
-              label: f.nome,
-              valor: f.percentual,
-              valorExibido: `${f.percentual.toFixed(0)}% (${f.total})`,
-              tom: tomOtif(f.percentual),
-            }))}
-          />
-          <RankingCard
-            titulo="OTIF por rota"
-            itens={dados.otifPorRota.map((f) => ({
-              label: f.nome,
-              valor: f.percentual,
-              valorExibido: `${f.percentual.toFixed(0)}% (${f.total})`,
-              tom: tomOtif(f.percentual),
-            }))}
-          />
-          <RankingCard
-            titulo="Atrasadas por origem"
-            tomPadrao="danger"
-            itens={dados.atrasadasPorOrigem.map((f) => ({ label: f.nome, valor: f.quantidade }))}
-          />
-          <RankingCard
-            titulo="Atrasadas por destino"
-            tomPadrao="danger"
-            itens={dados.atrasadasPorDestino.map((f) => ({ label: f.nome, valor: f.quantidade }))}
-          />
+      <div className="card">
+        <div className="card-header">
+          <h2>Transferências em aberto por etapa</h2>
         </div>
+        <BarraSegmentada
+          itens={dados.abertasPorStatus.map((s) => ({ label: s.label, valor: s.quantidade }))}
+          vazio="Nenhuma transferência em aberto."
+        />
+      </div>
 
-        <div className="dashboard-gerencial-column">
-          <RankingCard
-            titulo="Filiais com mais divergências"
-            tomPadrao="danger"
-            itens={dados.rankingDivergenciasPorFilial.map((f) => ({ label: f.nome, valor: f.quantidade }))}
-          />
-          <RankingCard
-            titulo="Produtos mais divergentes"
-            tomPadrao="danger"
-            itens={dados.rankingProdutosMaisDivergentes.map((f) => ({ label: f.produto, valor: f.quantidade }))}
-          />
-          <RankingCard
-            titulo="Transportadoras mais usadas"
-            tomPadrao="accent"
-            itens={dados.rankingTransportadoras.map((f) => ({ label: f.transportadora, valor: f.quantidade }))}
-          />
-          <RankingCard
-            titulo="Rotas críticas (mais atrasos)"
-            tomPadrao="danger"
-            itens={dados.heatmapRotasCriticas.map((f) => ({ label: f.rota, valor: f.quantidadeAtrasos }))}
-          />
-          <RankingCard
-            titulo="Atrasos por etapa (causa raiz)"
-            tomPadrao="danger"
-            itens={dados.atrasosPorEtapa.map((f) => ({ label: f.nome, valor: f.quantidade }))}
-          />
-        </div>
+      <SectionHeader icone={<IconTrendUp />} titulo="Tendência" subtitulo="Volume de transferências criadas dia a dia no período" />
+      <div className="card">
+        <TrendChart
+          pontos={dados.serieDiaria.map((p) => ({ data: p.data, valor: p.quantidade }))}
+          formatarValor={(v) => `${v} transferência${v === 1 ? "" : "s"}`}
+        />
+      </div>
 
-        <aside className="dashboard-gerencial-sidebar">
-          <div className="card kpi-tile--accent">
-            <h2>Transferências no período</h2>
-            <div className="card-icon-row">
-              <div className="kpi-tile__icon"><IconBox /></div>
-              <div>
-                <div className="kpi-tile__value">{dados.totalTransferenciasPeriodo}</div>
-                <div className="kpi-tile__label">Todas as rotas</div>
-              </div>
-            </div>
+      {itensTempos.length > 0 && (
+        <>
+          <SectionHeader icone={<IconClock />} titulo="Tempos de ciclo" subtitulo="Duração média de cada etapa da operação" />
+          <div className="card">
+            <BarraHorizontal itens={itensTempos} tomPadrao="accent" />
           </div>
+        </>
+      )}
 
-          <h2 className="dashboard-gerencial-sidebar__titulo-centralizado">Valor por rota</h2>
-          {dados.valorPorRota.length === 0 ? (
-            <p style={{ color: "var(--text-muted)" }}>Sem dados no período.</p>
-          ) : (
-            dados.valorPorRota.map((r) => (
-              <KpiTile key={r.rota} icone={<IconDollar />} tom="accent" valor={formatarMoeda(r.valor)} label={r.rota} />
-            ))
-          )}
-        </aside>
+      <SectionHeader icone={<IconTarget />} titulo="Cumprimento de prazo" subtitulo="OTIF: pedido entregue completo (In Full) e no prazo (On Time)" />
+      <div className="card hero-stat">
+        <div className={`hero-stat__value hero-stat__value--${tomGeral}`}>{otif === null ? "—" : `${otif.toFixed(1)}%`}</div>
+        <div className="hero-stat__meta">
+          <div className="hero-stat__label">OTIF geral do período — meta 90%</div>
+          <Meter percentual={otif} />
+        </div>
+      </div>
+      <div className="section-grid">
+        <RankingCard
+          titulo="OTIF por filial"
+          itens={dados.otifPorFilial.map((f) => ({
+            label: f.nome,
+            valor: f.percentual,
+            valorExibido: `${f.percentual.toFixed(0)}% (${f.total})`,
+            tom: tomOtif(f.percentual),
+          }))}
+        />
+        <RankingCard
+          titulo="OTIF por rota"
+          itens={dados.otifPorRota.map((f) => ({
+            label: f.nome,
+            valor: f.percentual,
+            valorExibido: `${f.percentual.toFixed(0)}% (${f.total})`,
+            tom: tomOtif(f.percentual),
+          }))}
+        />
+        <RankingCard
+          titulo="On Time por filial (transporte)"
+          itens={dados.onTimePorFilial.map((f) => ({
+            label: f.nome,
+            valor: f.percentual,
+            valorExibido: `${f.percentual.toFixed(0)}% (${f.total})`,
+            tom: tomOtif(f.percentual),
+          }))}
+        />
+        <RankingCard
+          titulo="In Full por filial (separação)"
+          itens={dados.inFullPorFilial.map((f) => ({
+            label: f.nome,
+            valor: f.percentual,
+            valorExibido: `${f.percentual.toFixed(0)}% (${f.total})`,
+            tom: tomOtif(f.percentual),
+          }))}
+        />
+      </div>
+
+      <SectionHeader icone={<IconAlertTriangle />} titulo="Atrasos" subtitulo="Onde o prazo está estourando, e por quê" />
+      <div className="section-grid">
+        <RankingCard titulo="Atrasadas por origem" tomPadrao="danger" itens={dados.atrasadasPorOrigem.map((f) => ({ label: f.nome, valor: f.quantidade }))} />
+        <RankingCard titulo="Atrasadas por destino" tomPadrao="danger" itens={dados.atrasadasPorDestino.map((f) => ({ label: f.nome, valor: f.quantidade }))} />
+        <RankingCard titulo="Rotas críticas (mais atrasos)" tomPadrao="danger" itens={dados.heatmapRotasCriticas.map((f) => ({ label: f.rota, valor: f.quantidadeAtrasos }))} />
+        <RankingCard titulo="Atrasos por etapa (causa raiz)" tomPadrao="danger" itens={dados.atrasosPorEtapa.map((f) => ({ label: f.nome, valor: f.quantidade }))} />
+      </div>
+
+      <SectionHeader icone={<IconClipboardCheck />} titulo="Qualidade e divergências" subtitulo="Indício de problema de processo, não acaso" />
+      <div className="section-grid">
+        <RankingCard titulo="Filiais com mais divergências" tomPadrao="danger" itens={dados.rankingDivergenciasPorFilial.map((f) => ({ label: f.nome, valor: f.quantidade }))} />
+        <RankingCard titulo="Produtos mais divergentes" tomPadrao="danger" itens={dados.rankingProdutosMaisDivergentes.map((f) => ({ label: f.produto, valor: f.quantidade }))} />
+      </div>
+
+      <SectionHeader icone={<IconTruck />} titulo="Transporte e custo" />
+      <div className="section-grid">
+        <RankingCard titulo="Transportadoras mais usadas" tomPadrao="accent" itens={dados.rankingTransportadoras.map((f) => ({ label: f.transportadora, valor: f.quantidade }))} />
+        <RankingCard
+          titulo="Valor por rota"
+          tomPadrao="accent"
+          itens={dados.valorPorRota.map((f) => ({ label: f.rota, valor: f.valor, valorExibido: formatarMoeda(f.valor) }))}
+        />
       </div>
     </div>
   );
