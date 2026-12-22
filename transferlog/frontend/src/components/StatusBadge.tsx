@@ -1,4 +1,4 @@
-import type { ItemTransferencia, StatusTransferencia } from "../api/types";
+import type { ItemTransferencia, StatusProtocolo, StatusProtocoloItem, StatusTransferencia } from "../api/types";
 
 const LABELS: Record<StatusTransferencia, string> = {
   PENDENTE_SEPARACAO: "Pendente de separação",
@@ -41,4 +41,46 @@ export function StatusBadge({
   const label = finalizadoComDivergencia ? "Finalizado com divergência" : LABELS[status];
   const tone = finalizadoComDivergencia ? "danger" : TONES[status];
   return <span className={`badge ${tone}`}>{label}</span>;
+}
+
+const LABELS_PROTOCOLO: Record<StatusProtocolo, string> = {
+  IMPORTADO: "Importado",
+  PENDENTE: "Pendente",
+  EM_ATENDIMENTO: "Em atendimento",
+  PARCIALMENTE_ATENDIDO: "Parcialmente atendido",
+  CONCLUIDO: "Concluído",
+  CANCELADO: "Cancelado",
+};
+
+const TONES_PROTOCOLO: Record<StatusProtocolo, "neutral" | "ok" | "warn" | "danger"> = {
+  IMPORTADO: "neutral",
+  PENDENTE: "neutral",
+  EM_ATENDIMENTO: "warn",
+  PARCIALMENTE_ATENDIDO: "warn",
+  CONCLUIDO: "ok",
+  CANCELADO: "danger",
+};
+
+export function StatusBadgeProtocolo({ status }: { status: StatusProtocolo }) {
+  return <span className={`badge ${TONES_PROTOCOLO[status]}`}>{LABELS_PROTOCOLO[status]}</span>;
+}
+
+const LABELS_ITEM: Record<StatusProtocoloItem, string> = {
+  PENDENTE: "Pendente",
+  PARCIAL: "Parcial",
+  ATENDIDO: "Atendido",
+  DIVERGENTE: "Divergente",
+  CANCELADO: "Cancelado",
+};
+
+const TONES_ITEM: Record<StatusProtocoloItem, "neutral" | "ok" | "warn" | "danger"> = {
+  PENDENTE: "neutral",
+  PARCIAL: "warn",
+  ATENDIDO: "ok",
+  DIVERGENTE: "danger",
+  CANCELADO: "danger",
+};
+
+export function StatusBadgeItemProtocolo({ status }: { status: StatusProtocoloItem }) {
+  return <span className={`badge ${TONES_ITEM[status]}`}>{LABELS_ITEM[status]}</span>;
 }

@@ -1,0 +1,392 @@
+import ExcelJS from "exceljs";
+import {
+  Prisma,
+  StatusProtocolo,
+  StatusProtocoloItem,
+  TipoEventoProtocolo,
+  TipoProtocolo,
+} from "@prisma/client";
+import { prisma } from "../prisma";
+
+/**
+ * Gera o próximo número sequencial do protocolo (ex.: TRF-2026-000001), reiniciando
+ * por ano. O INSERT ... ON CONFLICT DO UPDATE é atômico no Postgres — duas
+ * importações simultâneas serializam no índice único de "ano" em vez de gerar o
+ * mesmo número.
+ */
+export async function proximoNumeroProtocolo(dataReferencia: Date = new Date()): Promise<string> {
+  const ano = dataReferencia.getFullYear();
+  const [contador] = await prisma.$queryRaw<{ ultimoNumero: number }[]>(Prisma.sql`
+    INSERT INTO "ProtocoloContador" ("ano", "ultimoNumero") VALUES (${ano}, 1)
+    ON CONFLICT ("ano") DO UPDATE SET "ultimoNumero" = "ProtocoloContador"."ultimoNumero" + 1
+    RETURNING "ultimoNumero"
+  `);
+  return `TRF-${ano}-${String(contador.ultimoNumero).padStart(6, "0")}`;
+}
+
+export interface LinhaImportada {
+  linha: number;
+  codigoInterno: string;
+  descricao: string;
+  quantidade: number;
+}
+
+export interface PreviaImportacao {
+  linhas: LinhaImportada[];
+  totalLinhas: number;
+  quantidadeTotalSolicitada: number;
+  erros: string[];
+}
+
+function normalizarCabecalho(valor: unknown): string {
+  return String(valor ?? "")
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+}
+
+const SINONIMOS_CODIGO = ["codigo", "codigo interno", "cod", "sku"];
+const SINONIMOS_DESCRICAO = ["descricao", "produto", "descricao do produto"];
+const SINONIMOS_QUANTIDADE = ["quantidade", "qtd", "qtde", "quantidade solicitada"];
+
+/**
+ * Lê a planilha e aponta inconsistências (seção 2.2 do roadmap) sem persistir nada.
+ * Observação: este sistema não possui um cadastro mestre de produtos (os itens vêm
+ * livremente da NF/planilha), então a checagem "produto não encontrado no cadastro"
+ * do roadmap original não se aplica aqui — fica como gap conhecido, não como bug.
+ */
+export async function montarPreviaImportacaoExcel(buffer: Buffer): Promise<PreviaImportacao> {
+  const workbook = new ExcelJS.Workbook();
+  // exceljs declara seu próprio shim local `interface Buffer extends ArrayBuffer`,
+  // incompatível com o Buffer real do @types/node atual — problema só de tipos,
+  // não de runtime (é um Buffer de verdade sendo passado).
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  await workbook.xlsx.load(buffer as any);
+  const planilha = workbook.worksheets[0];
+  if (!planilha) {
+    return { linhas: [], totalLinhas: 0, quantidadeTotalSolicitada: 0, erros: ["A planilha está vazia."] };
+  }
+
+  const headerRow = planilha.getRow(1);
+  let colCodigo = -1;
+  let colDescricao = -1;
+  let colQuantidade = -1;
+  headerRow.eachCell((cell, colNumber) => {
+    const normalizado = normalizarCabecalho(cell.value);
+    if (SINONIMOS_CODIGO.includes(normalizado)) colCodigo = colNumber;
+    else if (SINONIMOS_DESCRICAO.includes(normalizado)) colDescricao = colNumber;
+    else if (SINONIMOS_QUANTIDADE.includes(normalizado)) colQuantidade = colNumber;
+  });
+
+  const erros: string[] = [];
+  if (colCodigo === -1 || colDescricao === -1 || colQuantidade === -1) {
+    erros.push(
+      "Não foi possível identificar as colunas da planilha. Use os cabeçalhos: Código, Descrição e Quantidade.",
+    );
+    return { linhas: [], totalLinhas: 0, quantidadeTotalSolicitada: 0, erros };
+  }
+
+  const linhas: LinhaImportada[] = [];
+  const codigosVistos = new Map<string, number>();
+
+  for (let numeroLinha = 2; numeroLinha <= planilha.rowCount; numeroLinha++) {
+    const row = planilha.getRow(numeroLinha);
+    const codigoBruto = row.getCell(colCodigo).value;
+    const descricaoBruta = row.getCell(colDescricao).value;
+    const quantidadeBruta = row.getCell(colQuantidade).value;
+
+    const linhaVazia = codigoBruto == null && descricaoBruta == null && quantidadeBruta == null;
+    if (linhaVazia) continue;
+
+    const codigoInterno = String(codigoBruto ?? "").trim();
+    const descricao = String(descricaoBruta ?? "").trim();
+    const quantidade = Number(quantidadeBruta);
+
+    if (!codigoInterno) {
+      erros.push(`Linha ${numeroLinha}: código do produto vazio.`);
+      continue;
+    }
+    if (!descricao) {
+      erros.push(`Linha ${numeroLinha}: descrição do produto vazia.`);
+      continue;
+    }
+    if (!Number.isFinite(quantidade) || !Number.isInteger(quantidade) || quantidade <= 0) {
+      erros.push(`Linha ${numeroLinha}: quantidade inválida para o produto "${codigoInterno}".`);
+      continue;
+    }
+
+    const chave = codigoInterno.toLowerCase();
+    if (codigosVistos.has(chave)) {
+      erros.push(
+        `Linha ${numeroLinha}: produto "${codigoInterno}" duplicado (já aparece na linha ${codigosVistos.get(chave)}).`,
+      );
+      continue;
+    }
+    codigosVistos.set(chave, numeroLinha);
+
+    linhas.push({ linha: numeroLinha, codigoInterno, descricao, quantidade });
+  }
+
+  if (linhas.length === 0 && erros.length === 0) {
+    erros.push("Nenhuma linha de produto encontrada na planilha.");
+  }
+
+  return {
+    linhas,
+    totalLinhas: linhas.length,
+    quantidadeTotalSolicitada: linhas.reduce((acc, l) => acc + l.quantidade, 0),
+    erros,
+  };
+}
+
+export interface CriarProtocoloInput {
+  tipo: TipoProtocolo;
+  origemId: string;
+  destinoId: string;
+  responsavelId: string;
+  linhas: LinhaImportada[];
+  arquivoNomeOriginal: string;
+  arquivoPath: string;
+  totalLinhas: number;
+  quantidadeTotalSolicitada: number;
+  resultadoValidacao: string[];
+}
+
+/** Confirma a importação já validada: cria o protocolo, os itens e preserva o arquivo. */
+export async function criarProtocolo(input: CriarProtocoloInput) {
+  if (input.linhas.length === 0) {
+    throw new Error("Não há itens válidos para importar");
+  }
+
+  const numero = await proximoNumeroProtocolo();
+
+  return prisma.protocolo.create({
+    data: {
+      numero,
+      tipo: input.tipo,
+      origemId: input.origemId,
+      destinoId: input.destinoId,
+      responsavelId: input.responsavelId,
+      status: StatusProtocolo.PENDENTE,
+      itens: {
+        create: input.linhas.map((l) => ({
+          codigoInterno: l.codigoInterno,
+          descricao: l.descricao,
+          quantidadeSolicitada: l.quantidade,
+          quantidadeAtendida: 0,
+          quantidadePendente: l.quantidade,
+          status: StatusProtocoloItem.PENDENTE,
+        })),
+      },
+      importacao: {
+        create: {
+          nomeArquivoOriginal: input.arquivoNomeOriginal,
+          arquivoPath: input.arquivoPath,
+          totalLinhas: input.totalLinhas,
+          quantidadeTotalSolicitada: input.quantidadeTotalSolicitada,
+          resultadoValidacao: input.resultadoValidacao,
+          importadoPorId: input.responsavelId,
+        },
+      },
+      historico: {
+        create: {
+          tipo: TipoEventoProtocolo.IMPORTACAO,
+          usuarioId: input.responsavelId,
+          observacao: `Importação de ${input.totalLinhas} item(ns), ${input.quantidadeTotalSolicitada} unidade(s) solicitada(s).`,
+        },
+      },
+    },
+    include: { itens: true, origem: true, destino: true, importacao: true },
+  });
+}
+
+function calcularStatusItem(quantidadeSolicitada: number, quantidadeAtendida: number): StatusProtocoloItem {
+  if (quantidadeAtendida <= 0) return StatusProtocoloItem.PENDENTE;
+  if (quantidadeAtendida >= quantidadeSolicitada) return StatusProtocoloItem.ATENDIDO;
+  return StatusProtocoloItem.PARCIAL;
+}
+
+/**
+ * Status do protocolo calculado a partir dos itens (seção 5.1 do roadmap).
+ * Decisão de implementação (o próprio roadmap deixa em aberto, seção 5): tratamos
+ * "em atendimento" como um estado transitório que nunca fica persistido — assim que
+ * existe qualquer quantidade atendida, o protocolo já é "parcialmente atendido" até
+ * que todos os itens (não cancelados) sejam concluídos.
+ */
+function calcularStatusProtocolo(itens: { status: StatusProtocoloItem }[]): StatusProtocolo {
+  const ativos = itens.filter((i) => i.status !== StatusProtocoloItem.CANCELADO);
+  if (ativos.length === 0) return StatusProtocolo.CANCELADO;
+
+  const todosAtendidos = ativos.every((i) => i.status === StatusProtocoloItem.ATENDIDO);
+  if (todosAtendidos) return StatusProtocolo.CONCLUIDO;
+
+  const algumAtendimento = ativos.some(
+    (i) => i.status === StatusProtocoloItem.ATENDIDO || i.status === StatusProtocoloItem.PARCIAL,
+  );
+  return algumAtendimento ? StatusProtocolo.PARCIALMENTE_ATENDIDO : StatusProtocolo.PENDENTE;
+}
+
+export interface RegistrarRecebimentoInput {
+  protocoloItemId: string;
+  usuarioId: string;
+  quantidade: number;
+  estorno?: boolean;
+  justificativa?: string;
+}
+
+/**
+ * Confirmação manual de recebimento (modalidade Ajuste gerencial). Um estorno
+ * sempre exige justificativa; uma confirmação que ultrapassaria o solicitado
+ * (excedente) também exige, já que altera o saldo de forma incomum.
+ */
+export async function registrarRecebimentoManual(input: RegistrarRecebimentoInput) {
+  if (input.quantidade <= 0) {
+    throw new Error("A quantidade precisa ser maior que zero");
+  }
+  if (input.estorno && !input.justificativa?.trim()) {
+    throw new Error("Estorno exige justificativa");
+  }
+
+  return prisma.$transaction(async (tx) => {
+    const item = await tx.protocoloItem.findUniqueOrThrow({
+      where: { id: input.protocoloItemId },
+      include: { protocolo: { include: { itens: true } } },
+    });
+
+    if (item.status === StatusProtocoloItem.CANCELADO) {
+      throw new Error("Item cancelado não pode receber confirmações");
+    }
+    if (item.protocolo.status === StatusProtocolo.CANCELADO) {
+      throw new Error("Protocolo cancelado não pode receber confirmações");
+    }
+
+    const delta = input.estorno ? -input.quantidade : input.quantidade;
+    const novaQuantidadeAtendida = item.quantidadeAtendida + delta;
+    if (novaQuantidadeAtendida < 0) {
+      throw new Error("Estorno maior que a quantidade já confirmada para este item");
+    }
+
+    const excedente = novaQuantidadeAtendida > item.quantidadeSolicitada;
+    if (excedente && !input.justificativa?.trim()) {
+      throw new Error(
+        `Quantidade recebida (${novaQuantidadeAtendida}) é maior que a solicitada (${item.quantidadeSolicitada}) — informe uma justificativa para registrar o excedente`,
+      );
+    }
+
+    const novoStatusItem = calcularStatusItem(item.quantidadeSolicitada, novaQuantidadeAtendida);
+
+    const itemAtualizado = await tx.protocoloItem.update({
+      where: { id: item.id },
+      data: {
+        quantidadeAtendida: novaQuantidadeAtendida,
+        quantidadePendente: Math.max(item.quantidadeSolicitada - novaQuantidadeAtendida, 0),
+        status: novoStatusItem,
+      },
+    });
+
+    await tx.protocoloRecebimento.create({
+      data: {
+        protocoloItemId: item.id,
+        quantidadeRecebida: input.quantidade,
+        estorno: input.estorno ?? false,
+        justificativa: input.justificativa,
+        usuarioId: input.usuarioId,
+      },
+    });
+
+    await tx.protocoloHistorico.create({
+      data: {
+        protocoloId: item.protocoloId,
+        protocoloItemId: item.id,
+        tipo: input.estorno ? TipoEventoProtocolo.ESTORNO : TipoEventoProtocolo.CONFIRMACAO_RECEBIMENTO,
+        usuarioId: input.usuarioId,
+        observacao:
+          input.justificativa ??
+          `${input.estorno ? "Estorno" : "Recebimento confirmado"}: ${input.quantidade} unidade(s) — saldo pendente ${itemAtualizado.quantidadePendente}.`,
+      },
+    });
+
+    const itensAtuais = item.protocolo.itens.map((i) => (i.id === item.id ? itemAtualizado : i));
+    const novoStatusProtocolo = calcularStatusProtocolo(itensAtuais);
+
+    const protocolo = await tx.protocolo.update({
+      where: { id: item.protocoloId },
+      data: { status: novoStatusProtocolo },
+      include: { itens: true, origem: true, destino: true },
+    });
+
+    return { item: itemAtualizado, protocolo };
+  });
+}
+
+/** Cancela um item do protocolo, sempre com justificativa e histórico preservado. */
+export async function cancelarItem(protocoloItemId: string, usuarioId: string, justificativa: string) {
+  if (!justificativa.trim()) {
+    throw new Error("Cancelamento de item exige justificativa");
+  }
+
+  return prisma.$transaction(async (tx) => {
+    const item = await tx.protocoloItem.findUniqueOrThrow({
+      where: { id: protocoloItemId },
+      include: { protocolo: { include: { itens: true } } },
+    });
+    if (item.status === StatusProtocoloItem.CANCELADO) {
+      throw new Error("Item já está cancelado");
+    }
+
+    const itemAtualizado = await tx.protocoloItem.update({
+      where: { id: item.id },
+      data: { status: StatusProtocoloItem.CANCELADO, quantidadePendente: 0 },
+    });
+
+    await tx.protocoloHistorico.create({
+      data: {
+        protocoloId: item.protocoloId,
+        protocoloItemId: item.id,
+        tipo: TipoEventoProtocolo.CANCELAMENTO_ITEM,
+        usuarioId,
+        observacao: justificativa,
+      },
+    });
+
+    const itensAtuais = item.protocolo.itens.map((i) => (i.id === item.id ? itemAtualizado : i));
+    const protocolo = await tx.protocolo.update({
+      where: { id: item.protocoloId },
+      data: { status: calcularStatusProtocolo(itensAtuais) },
+      include: { itens: true },
+    });
+
+    return { item: itemAtualizado, protocolo };
+  });
+}
+
+/** Cancela o protocolo inteiro, sempre com justificativa e histórico preservado. */
+export async function cancelarProtocolo(protocoloId: string, usuarioId: string, justificativa: string) {
+  if (!justificativa.trim()) {
+    throw new Error("Cancelamento exige justificativa");
+  }
+
+  const protocolo = await prisma.protocolo.findUniqueOrThrow({ where: { id: protocoloId } });
+  if (protocolo.status === StatusProtocolo.CONCLUIDO) {
+    throw new Error("Protocolo já concluído não pode ser cancelado");
+  }
+  if (protocolo.status === StatusProtocolo.CANCELADO) {
+    throw new Error("Protocolo já está cancelado");
+  }
+
+  return prisma.protocolo.update({
+    where: { id: protocoloId },
+    data: {
+      status: StatusProtocolo.CANCELADO,
+      historico: {
+        create: {
+          tipo: TipoEventoProtocolo.CANCELAMENTO_PROTOCOLO,
+          usuarioId,
+          observacao: justificativa,
+        },
+      },
+    },
+    include: { itens: true },
+  });
+}

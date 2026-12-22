@@ -63,6 +63,41 @@ enum StatusTratativa {
   RESOLVIDA
 }
 
+// --- Módulo de protocolo de solicitação de transferência (pedido / ajuste gerencial) ---
+// Camada separada do fluxo físico acima (Transferencia): aqui controla-se o que foi
+// PEDIDO/ajustado pela gestão x o que já foi atendido, independente da logística NF-a-NF.
+
+enum TipoProtocolo {
+  PEDIDO
+  AJUSTE_GERENCIAL
+}
+
+enum StatusProtocolo {
+  IMPORTADO
+  PENDENTE
+  EM_ATENDIMENTO
+  PARCIALMENTE_ATENDIDO
+  CONCLUIDO
+  CANCELADO
+}
+
+enum StatusProtocoloItem {
+  PENDENTE
+  PARCIAL
+  ATENDIDO
+  DIVERGENTE
+  CANCELADO
+}
+
+enum TipoEventoProtocolo {
+  IMPORTACAO
+  CONFIRMACAO_RECEBIMENTO
+  CORRECAO
+  ESTORNO
+  CANCELAMENTO_PROTOCOLO
+  CANCELAMENTO_ITEM
+}
+
 model Unidade {
   id           String      @id @default(cuid())
   razaoSocial  String
@@ -76,6 +111,8 @@ model Unidade {
   rotasDestino          RotaSLA[]        @relation("RotaDestino")
   transferenciasOrigem  Transferencia[]  @relation("TransferenciaOrigem")
   transferenciasDestino Transferencia[]  @relation("TransferenciaDestino")
+  protocolosOrigem      Protocolo[]      @relation("ProtocoloOrigem")
+  protocolosDestino     Protocolo[]      @relation("ProtocoloDestino")
 
   createdAt DateTime @default(now())
 }
@@ -90,6 +127,10 @@ model Usuario {
   unidades              UsuarioUnidade[]
   eventos               EventoAuditoria[]
   tratativasResponsavel Transferencia[]   @relation("TratativaResponsavel")
+  protocolosResponsavel Protocolo[]       @relation("ProtocoloResponsavel")
+  protocoloImportacoes  ProtocoloImportacao[]
+  protocoloRecebimentos ProtocoloRecebimento[]
+  protocoloHistorico    ProtocoloHistorico[]
   createdAt             DateTime          @default(now())
 }
 
@@ -221,4 +262,112 @@ model EventoAuditoria {
   fotos           String[]
 
   @@index([transferenciaId])
+}
+
+// Contador por ano usado para gerar o número sequencial do protocolo
+// (ex.: TRF-2026-000001) com proteção contra duplicidade em importações simultâneas
+// (incremento feito via UPDATE ... RETURNING dentro de transação, não via Prisma upsert).
+model ProtocoloContador {
+  ano          Int @id
+  ultimoNumero Int @default(0)
+}
+
+model Protocolo {
+  id        String        @id @default(cuid())
+  numero    String        @unique
+  tipo      TipoProtocolo
+  origemId  String
+  destinoId String
+  origem    Unidade       @relation("ProtocoloOrigem", fields: [origemId], references: [id])
+  destino   Unidade       @relation("ProtocoloDestino", fields: [destinoId], references: [id])
+
+  responsavelId String
+  responsavel   Usuario @relation("ProtocoloResponsavel", fields: [responsavelId], references: [id])
+
+  status StatusProtocolo @default(IMPORTADO)
+
+  itens      ProtocoloItem[]
+  importacao ProtocoloImportacao?
+  historico  ProtocoloHistorico[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([origemId, status])
+  @@index([destinoId, status])
+}
+
+model ProtocoloItem {
+  id          String    @id @default(cuid())
+  protocoloId String
+  protocolo   Protocolo @relation(fields: [protocoloId], references: [id])
+
+  codigoInterno        String
+  descricao            String
+  quantidadeSolicitada Int
+  quantidadeAtendida   Int                 @default(0)
+  quantidadePendente   Int
+  status               StatusProtocoloItem @default(PENDENTE)
+
+  recebimentos ProtocoloRecebimento[]
+  historico    ProtocoloHistorico[]
+
+  @@index([protocoloId])
+}
+
+// Preserva o arquivo original, o resultado da validação/prévia e quem importou,
+// conforme exigido no roadmap (seção 2.2).
+model ProtocoloImportacao {
+  id          String    @id @default(cuid())
+  protocoloId String    @unique
+  protocolo   Protocolo @relation(fields: [protocoloId], references: [id])
+
+  nomeArquivoOriginal       String
+  arquivoPath               String
+  totalLinhas               Int
+  quantidadeTotalSolicitada Int
+  resultadoValidacao        Json
+
+  importadoPorId String
+  importadoPor   Usuario @relation(fields: [importadoPorId], references: [id])
+
+  createdAt DateTime @default(now())
+}
+
+// Confirmações manuais de recebimento por item (modalidade Ajuste gerencial).
+model ProtocoloRecebimento {
+  id              String        @id @default(cuid())
+  protocoloItemId String
+  protocoloItem   ProtocoloItem @relation(fields: [protocoloItemId], references: [id])
+
+  quantidadeRecebida Int
+  estorno            Boolean @default(false)
+  justificativa      String?
+
+  usuarioId String
+  usuario   Usuario @relation(fields: [usuarioId], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@index([protocoloItemId])
+}
+
+// Trilha de auditoria do protocolo: importação, confirmações, correções/estornos
+// e cancelamentos (de protocolo inteiro ou de item), sempre com justificativa quando exigida.
+model ProtocoloHistorico {
+  id              String         @id @default(cuid())
+  protocoloId     String
+  protocolo       Protocolo      @relation(fields: [protocoloId], references: [id])
+  protocoloItemId String?
+  protocoloItem   ProtocoloItem? @relation(fields: [protocoloItemId], references: [id])
+
+  tipo       TipoEventoProtocolo
+  observacao String?
+
+  usuarioId String
+  usuario   Usuario  @relation(fields: [usuarioId], references: [id])
+  dataHora  DateTime @default(now())
+
+  @@index([protocoloId])
+  @@index([protocoloItemId])
 }

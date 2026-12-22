@@ -4,7 +4,7 @@ import path from "node:path";
 import { createApp } from "./app";
 
 const UPLOAD_DIR = process.env.UPLOAD_DIR ?? "./uploads";
-for (const sub of ["nfe", "divergencias"]) {
+for (const sub of ["nfe", "divergencias", "protocolos"]) {
   fs.mkdirSync(path.join(UPLOAD_DIR, sub), { recursive: true });
 }
 

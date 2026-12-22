@@ -47,6 +47,8 @@ export function Layout({ children }: { children: ReactNode }) {
           </NavLink>
           <NavLink to="/transferencias">Transferências</NavLink>
           <NavLink to="/upload">Upload de Nota</NavLink>
+          <NavLink to="/protocolos">Protocolos</NavLink>
+          <NavLink to="/protocolos/importar">Importar solicitação</NavLink>
           <NavLink to="/relatorio">Relatório</NavLink>
           {isGerencial && <NavLink to="/dashboard-gerencial">Dashboard gerencial</NavLink>}
           {isGerencial && <NavLink to="/relatorios-gerenciais">Relatórios gerenciais</NavLink>}

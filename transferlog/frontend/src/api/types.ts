@@ -137,6 +137,90 @@ export interface UsuarioListado {
   unidades: Array<{ unidadeId: string; unidade: Unidade }>;
 }
 
+export type TipoProtocolo = "PEDIDO" | "AJUSTE_GERENCIAL";
+
+export type StatusProtocolo =
+  | "IMPORTADO"
+  | "PENDENTE"
+  | "EM_ATENDIMENTO"
+  | "PARCIALMENTE_ATENDIDO"
+  | "CONCLUIDO"
+  | "CANCELADO";
+
+export type StatusProtocoloItem = "PENDENTE" | "PARCIAL" | "ATENDIDO" | "DIVERGENTE" | "CANCELADO";
+
+export type TipoEventoProtocolo =
+  | "IMPORTACAO"
+  | "CONFIRMACAO_RECEBIMENTO"
+  | "CORRECAO"
+  | "ESTORNO"
+  | "CANCELAMENTO_PROTOCOLO"
+  | "CANCELAMENTO_ITEM";
+
+export interface ProtocoloRecebimento {
+  id: string;
+  quantidadeRecebida: number;
+  estorno: boolean;
+  justificativa: string | null;
+  usuario: { id: string; nome: string };
+  createdAt: string;
+}
+
+export interface ProtocoloItem {
+  id: string;
+  codigoInterno: string;
+  descricao: string;
+  quantidadeSolicitada: number;
+  quantidadeAtendida: number;
+  quantidadePendente: number;
+  status: StatusProtocoloItem;
+  recebimentos?: ProtocoloRecebimento[];
+}
+
+export interface ProtocoloHistoricoEntry {
+  id: string;
+  tipo: TipoEventoProtocolo;
+  observacao: string | null;
+  dataHora: string;
+  usuario: { id: string; nome: string };
+  protocoloItemId: string | null;
+}
+
+export interface ProtocoloImportacao {
+  nomeArquivoOriginal: string;
+  totalLinhas: number;
+  quantidadeTotalSolicitada: number;
+  resultadoValidacao: string[];
+  createdAt: string;
+}
+
+export interface Protocolo {
+  id: string;
+  numero: string;
+  tipo: TipoProtocolo;
+  origemId: string;
+  destinoId: string;
+  origem: Unidade;
+  destino: Unidade;
+  responsavelId: string;
+  responsavel: { id: string; nome: string };
+  status: StatusProtocolo;
+  itens: ProtocoloItem[];
+  importacao?: ProtocoloImportacao;
+  historico?: ProtocoloHistoricoEntry[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PreviaImportacaoProtocolo {
+  linhas: { linha: number; codigoInterno: string; descricao: string; quantidade: number }[];
+  totalLinhas: number;
+  quantidadeTotalSolicitada: number;
+  erros: string[];
+  arquivoPath: string;
+  arquivoNomeOriginal: string;
+}
+
 export interface DashboardOperacional {
   aguardandoSeparacao: number;
   carregadas: number;
