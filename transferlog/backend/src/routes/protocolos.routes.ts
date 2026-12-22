@@ -11,6 +11,7 @@ import {
   cancelarProtocolo,
   criarProtocolo,
   montarPreviaImportacaoExcel,
+  obterBacklogProtocolos,
   registrarRecebimentoManual,
 } from "../services/protocoloService";
 
@@ -146,6 +147,14 @@ protocolosRouter.get("/", async (req, res) => {
   });
 
   res.json(protocolos);
+});
+
+/** Painel de backlog: fila por rota, SKUs pendentes/atendidos e idade do backlog. */
+protocolosRouter.get("/backlog", async (req, res) => {
+  const auth = req.auth!;
+  const escopo = auth.perfil === Perfil.ADMINISTRADOR ? null : auth.unidadeIds;
+  const dados = await obterBacklogProtocolos(escopo);
+  res.json(dados);
 });
 
 /** Detalhe do protocolo: itens, recebimentos e histórico completo. */

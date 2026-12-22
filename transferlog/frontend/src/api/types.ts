@@ -221,6 +221,24 @@ export interface PreviaImportacaoProtocolo {
   arquivoNomeOriginal: string;
 }
 
+export interface BacklogRota {
+  origem: string;
+  destino: string;
+  protocolosAbertos: number;
+  skusPendentes: number;
+  quantidadePendente: number;
+  maisAntigoDias: number;
+}
+
+export interface BacklogProtocolos {
+  skusPendentes: number;
+  skusAtendidos: number;
+  protocolosAbertos: number;
+  maisAntigo: { data: string; dias: number } | null;
+  maisRecente: { data: string; dias: number } | null;
+  porRota: BacklogRota[];
+}
+
 export interface DashboardOperacional {
   aguardandoSeparacao: number;
   carregadas: number;

@@ -7,6 +7,110 @@ import {
   TipoProtocolo,
 } from "@prisma/client";
 import { prisma } from "../prisma";
+import { nomeUnidade } from "./unidadeService";
+
+const STATUS_PROTOCOLO_ABERTO: StatusProtocolo[] = [
+  StatusProtocolo.IMPORTADO,
+  StatusProtocolo.PENDENTE,
+  StatusProtocolo.EM_ATENDIMENTO,
+  StatusProtocolo.PARCIALMENTE_ATENDIDO,
+];
+
+function diasDesde(data: Date, agora: Date): number {
+  return Math.floor((agora.getTime() - data.getTime()) / (1000 * 60 * 60 * 24));
+}
+
+export interface BacklogRota {
+  origem: string;
+  destino: string;
+  protocolosAbertos: number;
+  skusPendentes: number;
+  quantidadePendente: number;
+  maisAntigoDias: number;
+}
+
+export interface BacklogProtocolos {
+  skusPendentes: number;
+  skusAtendidos: number;
+  protocolosAbertos: number;
+  maisAntigo: { data: Date; dias: number } | null;
+  maisRecente: { data: Date; dias: number } | null;
+  porRota: BacklogRota[];
+}
+
+/**
+ * Painel de backlog: visão de fila (não de throughput histórico) — por isso
+ * "em aberto" considera só protocolos ainda não concluídos/cancelados, mas as
+ * contagens de SKUs pendentes/atendidos olham o status de cada item
+ * individualmente (um protocolo cancelado após já ter atendido alguns itens
+ * não deve apagar o que de fato foi entregue).
+ */
+export async function obterBacklogProtocolos(escopoUnidadeIds: string[] | null): Promise<BacklogProtocolos> {
+  const agora = new Date();
+
+  const protocolos = await prisma.protocolo.findMany({
+    where: {
+      status: { not: StatusProtocolo.CANCELADO },
+      ...(escopoUnidadeIds
+        ? { OR: [{ origemId: { in: escopoUnidadeIds } }, { destinoId: { in: escopoUnidadeIds } }] }
+        : {}),
+    },
+    include: { origem: true, destino: true, itens: true },
+  });
+
+  let skusPendentes = 0;
+  let skusAtendidos = 0;
+  for (const p of protocolos) {
+    for (const item of p.itens) {
+      if (item.status === StatusProtocoloItem.PENDENTE || item.status === StatusProtocoloItem.PARCIAL) {
+        skusPendentes++;
+      } else if (item.status === StatusProtocoloItem.ATENDIDO) {
+        skusAtendidos++;
+      }
+    }
+  }
+
+  const abertos = protocolos.filter((p) => STATUS_PROTOCOLO_ABERTO.includes(p.status));
+
+  const datasAbertos = abertos.map((p) => p.createdAt).sort((a, b) => a.getTime() - b.getTime());
+  const maisAntigo = datasAbertos[0]
+    ? { data: datasAbertos[0], dias: diasDesde(datasAbertos[0], agora) }
+    : null;
+  const maisRecente = datasAbertos.length
+    ? { data: datasAbertos[datasAbertos.length - 1], dias: diasDesde(datasAbertos[datasAbertos.length - 1], agora) }
+    : null;
+
+  const porRotaMap = new Map<string, BacklogRota>();
+  for (const p of abertos) {
+    const chave = `${p.origemId}>${p.destinoId}`;
+    const atual = porRotaMap.get(chave) ?? {
+      origem: nomeUnidade(p.origem),
+      destino: nomeUnidade(p.destino),
+      protocolosAbertos: 0,
+      skusPendentes: 0,
+      quantidadePendente: 0,
+      maisAntigoDias: diasDesde(p.createdAt, agora),
+    };
+    atual.protocolosAbertos += 1;
+    atual.maisAntigoDias = Math.max(atual.maisAntigoDias, diasDesde(p.createdAt, agora));
+    for (const item of p.itens) {
+      if (item.status === StatusProtocoloItem.PENDENTE || item.status === StatusProtocoloItem.PARCIAL) {
+        atual.skusPendentes += 1;
+        atual.quantidadePendente += item.quantidadePendente;
+      }
+    }
+    porRotaMap.set(chave, atual);
+  }
+
+  return {
+    skusPendentes,
+    skusAtendidos,
+    protocolosAbertos: abertos.length,
+    maisAntigo,
+    maisRecente,
+    porRota: Array.from(porRotaMap.values()).sort((a, b) => b.quantidadePendente - a.quantidadePendente),
+  };
+}
 
 /**
  * Gera o próximo número sequencial do protocolo (ex.: TRF-2026-000001), reiniciando

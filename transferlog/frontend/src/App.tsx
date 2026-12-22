@@ -14,6 +14,7 @@ import { RelatoriosGerenciais } from "./pages/RelatoriosGerenciais";
 import { ImportacaoProtocolo } from "./pages/ImportacaoProtocolo";
 import { FilaProtocolos } from "./pages/FilaProtocolos";
 import { ProtocoloDetalhe } from "./pages/ProtocoloDetalhe";
+import { BacklogProtocolos } from "./pages/BacklogProtocolos";
 
 function Rotas() {
   const { usuario } = useAuth();
@@ -34,6 +35,7 @@ function Rotas() {
         <Route path="/transferencias" element={<FilaTransferencias />} />
         <Route path="/transferencias/:id" element={<TransferenciaDetalhe />} />
         <Route path="/upload" element={<UploadNota />} />
+        <Route path="/protocolos/backlog" element={<BacklogProtocolos />} />
         <Route path="/protocolos" element={<FilaProtocolos />} />
         <Route path="/protocolos/importar" element={<ImportacaoProtocolo />} />
         <Route path="/protocolos/:id" element={<ProtocoloDetalhe />} />
