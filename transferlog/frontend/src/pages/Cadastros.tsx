@@ -1,6 +1,9 @@
 import { Fragment, useEffect, useState } from "react";
 import { api, ApiError } from "../api/client";
 import { nomeUnidade, type Perfil, type Transportadora, type Unidade, type UsuarioListado } from "../api/types";
+import { Button } from "../components/Button";
+import { useConfirm } from "../context/ConfirmContext";
+import { useToast } from "../context/ToastContext";
 
 interface RotaSla {
   id: string;
@@ -21,6 +24,7 @@ const PERFIS: Perfil[] = [
 ];
 
 export function Cadastros() {
+  const { mostrarToast } = useToast();
   const [unidades, setUnidades] = useState<Unidade[]>([]);
   const [rotas, setRotas] = useState<RotaSla[]>([]);
   const [usuarios, setUsuarios] = useState<UsuarioListado[]>([]);
@@ -44,8 +48,13 @@ export function Cadastros() {
     carregar().catch((err) => setErro(err.message));
   }, []);
 
+  function tratarErroSimples(mensagem: string) {
+    setErro(mensagem);
+    mostrarToast(mensagem, "erro");
+  }
+
   function tratarErro(err: unknown, fallback: string) {
-    setErro(err instanceof ApiError ? err.message : fallback);
+    tratarErroSimples(err instanceof ApiError ? err.message : fallback);
   }
 
   return (
@@ -53,25 +62,22 @@ export function Cadastros() {
       <h1>Cadastros</h1>
       {erro && <div className="error-box">{erro}</div>}
 
-      <NovaUnidade onCriada={carregar} onErro={setErro} />
+      <NovaUnidade onCriada={carregar} onErro={tratarErroSimples} />
       <ListaUnidades unidades={unidades} onAtualizado={carregar} onErro={tratarErro} />
-      <NovaRotaSla unidades={unidades} onCriada={carregar} onErro={setErro} />
+      <NovaRotaSla unidades={unidades} onCriada={carregar} onErro={tratarErroSimples} />
       <ListaRotas rotas={rotas} onAtualizado={carregar} onErro={tratarErro} />
-      <NovaTransportadora onCriada={carregar} onErro={setErro} />
+      <NovaTransportadora onCriada={carregar} onErro={tratarErroSimples} />
       <ListaTransportadoras transportadoras={transportadoras} onAtualizado={carregar} onErro={tratarErro} />
-      <NovoUsuario unidades={unidades} onCriado={carregar} onErro={setErro} />
+      <NovoUsuario unidades={unidades} onCriado={carregar} onErro={tratarErroSimples} />
       <ListaUsuarios usuarios={usuarios} unidades={unidades} onAtualizado={carregar} onErro={tratarErro} />
     </div>
   );
 }
 
-function confirmar(mensagem: string): boolean {
-  return window.confirm(mensagem);
-}
-
 // ---------- Unidades ----------
 
 function NovaUnidade({ onCriada, onErro }: { onCriada: () => void; onErro: (e: string) => void }) {
+  const { mostrarToast } = useToast();
   const [razaoSocial, setRazaoSocial] = useState("");
   const [nomeFantasia, setNomeFantasia] = useState("");
   const [cnpj, setCnpj] = useState("");
@@ -84,6 +90,7 @@ function NovaUnidade({ onCriada, onErro }: { onCriada: () => void; onErro: (e: s
       await api.post("/unidades", { razaoSocial, nomeFantasia: nomeFantasia || undefined, cnpj, tipo });
       setRazaoSocial(""); setNomeFantasia(""); setCnpj("");
       onCriada();
+      mostrarToast("Unidade criada com sucesso.");
     } catch (err) {
       onErro(err instanceof ApiError ? err.message : "Erro ao criar unidade");
     } finally {
@@ -106,9 +113,9 @@ function NovaUnidade({ onCriada, onErro }: { onCriada: () => void; onErro: (e: s
           </select>
         </div>
       </div>
-      <button className="primary" disabled={enviando || !razaoSocial || !cnpj} onClick={salvar}>
+      <Button className="primary" loading={enviando} disabled={!razaoSocial || !cnpj} onClick={salvar}>
         Salvar unidade
-      </button>
+      </Button>
     </div>
   );
 }
@@ -122,11 +129,14 @@ function ListaUnidades({
   onAtualizado: () => void;
   onErro: (err: unknown, fallback: string) => void;
 }) {
+  const { confirm } = useConfirm();
+  const { mostrarToast } = useToast();
   const [editandoId, setEditandoId] = useState<string | null>(null);
   const [form, setForm] = useState<{ razaoSocial: string; nomeFantasia: string; cnpj: string; tipo: "MATRIZ" | "FILIAL"; ativa: boolean }>({
     razaoSocial: "", nomeFantasia: "", cnpj: "", tipo: "FILIAL", ativa: true,
   });
   const [salvando, setSalvando] = useState(false);
+  const [excluindoId, setExcluindoId] = useState<string | null>(null);
 
   function iniciarEdicao(u: Unidade) {
     setEditandoId(u.id);
@@ -145,6 +155,7 @@ function ListaUnidades({
       });
       setEditandoId(null);
       onAtualizado();
+      mostrarToast("Unidade atualizada.");
     } catch (err) {
       onErro(err, "Erro ao salvar unidade");
     } finally {
@@ -153,12 +164,17 @@ function ListaUnidades({
   }
 
   async function excluir(u: Unidade) {
-    if (!confirmar(`Excluir a unidade "${nomeUnidade(u)}"?`)) return;
+    const ok = await confirm({ mensagem: `Excluir a unidade "${nomeUnidade(u)}"?`, tom: "danger", textoConfirmar: "Excluir" });
+    if (!ok) return;
+    setExcluindoId(u.id);
     try {
       await api.delete(`/unidades/${u.id}`);
       onAtualizado();
+      mostrarToast("Unidade excluída.");
     } catch (err) {
       onErro(err, "Erro ao excluir unidade");
+    } finally {
+      setExcluindoId(null);
     }
   }
 
@@ -187,7 +203,7 @@ function ListaUnidades({
                     <input type="checkbox" checked={form.ativa} onChange={(e) => setForm((f) => ({ ...f, ativa: e.target.checked }))} />
                   </td>
                   <td>
-                    <button disabled={salvando} onClick={() => salvar(u.id)}>Salvar</button>{" "}
+                    <Button loading={salvando} onClick={() => salvar(u.id)}>Salvar</Button>{" "}
                     <button disabled={salvando} onClick={() => setEditandoId(null)}>Cancelar</button>
                   </td>
                 </tr>
@@ -200,7 +216,7 @@ function ListaUnidades({
                   <td>{u.ativa ? "Sim" : "Não"}</td>
                   <td>
                     <button onClick={() => iniciarEdicao(u)}>Editar</button>{" "}
-                    <button className="danger" onClick={() => excluir(u)}>Excluir</button>
+                    <Button className="danger" loading={excluindoId === u.id} onClick={() => excluir(u)}>Excluir</Button>
                   </td>
                 </tr>
               ),
@@ -223,9 +239,12 @@ function ListaRotas({
   onAtualizado: () => void;
   onErro: (err: unknown, fallback: string) => void;
 }) {
+  const { confirm } = useConfirm();
+  const { mostrarToast } = useToast();
   const [editandoId, setEditandoId] = useState<string | null>(null);
   const [prazoHoras, setPrazoHoras] = useState(24);
   const [salvando, setSalvando] = useState(false);
+  const [excluindoId, setExcluindoId] = useState<string | null>(null);
 
   function iniciarEdicao(r: RotaSla) {
     setEditandoId(r.id);
@@ -238,6 +257,7 @@ function ListaRotas({
       await api.patch(`/unidades/rotas-sla/${id}`, { prazoHoras });
       setEditandoId(null);
       onAtualizado();
+      mostrarToast("Rota atualizada.");
     } catch (err) {
       onErro(err, "Erro ao salvar rota");
     } finally {
@@ -246,12 +266,21 @@ function ListaRotas({
   }
 
   async function excluir(r: RotaSla) {
-    if (!confirmar(`Excluir a rota "${nomeUnidade(r.origem)} → ${nomeUnidade(r.destino)}"?`)) return;
+    const ok = await confirm({
+      mensagem: `Excluir a rota "${nomeUnidade(r.origem)} → ${nomeUnidade(r.destino)}"?`,
+      tom: "danger",
+      textoConfirmar: "Excluir",
+    });
+    if (!ok) return;
+    setExcluindoId(r.id);
     try {
       await api.delete(`/unidades/rotas-sla/${r.id}`);
       onAtualizado();
+      mostrarToast("Rota excluída.");
     } catch (err) {
       onErro(err, "Erro ao excluir rota");
+    } finally {
+      setExcluindoId(null);
     }
   }
 
@@ -278,13 +307,13 @@ function ListaRotas({
                 <td>
                   {editandoId === r.id ? (
                     <>
-                      <button disabled={salvando} onClick={() => salvar(r.id)}>Salvar</button>{" "}
+                      <Button loading={salvando} onClick={() => salvar(r.id)}>Salvar</Button>{" "}
                       <button disabled={salvando} onClick={() => setEditandoId(null)}>Cancelar</button>
                     </>
                   ) : (
                     <>
                       <button onClick={() => iniciarEdicao(r)}>Editar</button>{" "}
-                      <button className="danger" onClick={() => excluir(r)}>Excluir</button>
+                      <Button className="danger" loading={excluindoId === r.id} onClick={() => excluir(r)}>Excluir</Button>
                     </>
                   )}
                 </td>
@@ -306,6 +335,7 @@ function NovaRotaSla({
   onCriada: () => void;
   onErro: (e: string) => void;
 }) {
+  const { mostrarToast } = useToast();
   const [origemId, setOrigemId] = useState("");
   const [destinoId, setDestinoId] = useState("");
   const [prazoHoras, setPrazoHoras] = useState(24);
@@ -316,6 +346,7 @@ function NovaRotaSla({
     try {
       await api.post("/unidades/rotas-sla", { origemId, destinoId, prazoHoras });
       onCriada();
+      mostrarToast("Rota criada com sucesso.");
     } catch (err) {
       onErro(err instanceof ApiError ? err.message : "Erro ao criar rota");
     } finally {
@@ -346,7 +377,7 @@ function NovaRotaSla({
           <input type="number" value={prazoHoras} onChange={(e) => setPrazoHoras(Number(e.target.value))} />
         </div>
       </div>
-      <button className="primary" disabled={enviando || !origemId || !destinoId} onClick={salvar}>Salvar rota</button>
+      <Button className="primary" loading={enviando} disabled={!origemId || !destinoId} onClick={salvar}>Salvar rota</Button>
     </div>
   );
 }
@@ -354,6 +385,7 @@ function NovaRotaSla({
 // ---------- Transportadoras ----------
 
 function NovaTransportadora({ onCriada, onErro }: { onCriada: () => void; onErro: (e: string) => void }) {
+  const { mostrarToast } = useToast();
   const [nome, setNome] = useState("");
   const [cnpj, setCnpj] = useState("");
   const [telefone, setTelefone] = useState("");
@@ -365,6 +397,7 @@ function NovaTransportadora({ onCriada, onErro }: { onCriada: () => void; onErro
       await api.post("/transportadoras", { nome, cnpj: cnpj || undefined, telefone: telefone || undefined });
       setNome(""); setCnpj(""); setTelefone("");
       onCriada();
+      mostrarToast("Transportadora criada com sucesso.");
     } catch (err) {
       onErro(err instanceof ApiError ? err.message : "Erro ao criar transportadora");
     } finally {
@@ -380,7 +413,7 @@ function NovaTransportadora({ onCriada, onErro }: { onCriada: () => void; onErro
         <div className="field"><label>CNPJ/CPF</label><input value={cnpj} onChange={(e) => setCnpj(e.target.value)} /></div>
         <div className="field"><label>Telefone</label><input value={telefone} onChange={(e) => setTelefone(e.target.value)} /></div>
       </div>
-      <button className="primary" disabled={enviando || !nome} onClick={salvar}>Salvar transportadora</button>
+      <Button className="primary" loading={enviando} disabled={!nome} onClick={salvar}>Salvar transportadora</Button>
     </div>
   );
 }
@@ -394,6 +427,7 @@ function ListaTransportadoras({
   onAtualizado: () => void;
   onErro: (err: unknown, fallback: string) => void;
 }) {
+  const { mostrarToast } = useToast();
   const [editandoId, setEditandoId] = useState<string | null>(null);
   const [form, setForm] = useState<{ nome: string; cnpj: string; telefone: string; ativa: boolean }>({
     nome: "", cnpj: "", telefone: "", ativa: true,
@@ -416,6 +450,7 @@ function ListaTransportadoras({
       });
       setEditandoId(null);
       onAtualizado();
+      mostrarToast("Transportadora atualizada.");
     } catch (err) {
       onErro(err, "Erro ao salvar transportadora");
     } finally {
@@ -440,7 +475,7 @@ function ListaTransportadoras({
                   <td><input value={form.telefone} onChange={(e) => setForm((f) => ({ ...f, telefone: e.target.value }))} /></td>
                   <td><input type="checkbox" checked={form.ativa} onChange={(e) => setForm((f) => ({ ...f, ativa: e.target.checked }))} /></td>
                   <td>
-                    <button disabled={salvando} onClick={() => salvar(t.id)}>Salvar</button>{" "}
+                    <Button loading={salvando} onClick={() => salvar(t.id)}>Salvar</Button>{" "}
                     <button disabled={salvando} onClick={() => setEditandoId(null)}>Cancelar</button>
                   </td>
                 </tr>
@@ -472,6 +507,7 @@ function NovoUsuario({
   onCriado: () => void;
   onErro: (e: string) => void;
 }) {
+  const { mostrarToast } = useToast();
   const [nome, setNome] = useState("");
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
@@ -489,6 +525,7 @@ function NovoUsuario({
       await api.post("/usuarios", { nome, email, senha, perfil, unidadeIds });
       setNome(""); setEmail(""); setSenha(""); setUnidadeIds([]);
       onCriado();
+      mostrarToast("Usuário criado com sucesso.");
     } catch (err) {
       onErro(err instanceof ApiError ? err.message : "Erro ao criar usuário");
     } finally {
@@ -521,7 +558,7 @@ function NovoUsuario({
           ))}
         </div>
       </div>
-      <button className="primary" disabled={enviando || !nome || !email || !senha} onClick={salvar}>Salvar usuário</button>
+      <Button className="primary" loading={enviando} disabled={!nome || !email || !senha} onClick={salvar}>Salvar usuário</Button>
     </div>
   );
 }
@@ -537,6 +574,8 @@ function ListaUsuarios({
   onAtualizado: () => void;
   onErro: (err: unknown, fallback: string) => void;
 }) {
+  const { confirm } = useConfirm();
+  const { mostrarToast } = useToast();
   const [editandoId, setEditandoId] = useState<string | null>(null);
   const [form, setForm] = useState<{ nome: string; email: string; perfil: Perfil; ativo: boolean; unidadeIds: string[] }>({
     nome: "", email: "", perfil: "OPERADOR", ativo: true, unidadeIds: [],
@@ -544,6 +583,7 @@ function ListaUsuarios({
   const [resetandoId, setResetandoId] = useState<string | null>(null);
   const [novaSenha, setNovaSenha] = useState("");
   const [salvando, setSalvando] = useState(false);
+  const [excluindoId, setExcluindoId] = useState<string | null>(null);
   const [mensagem, setMensagem] = useState<string | null>(null);
 
   function iniciarEdicao(u: UsuarioListado) {
@@ -565,6 +605,7 @@ function ListaUsuarios({
       await api.patch(`/usuarios/${id}`, form);
       setEditandoId(null);
       onAtualizado();
+      mostrarToast("Usuário atualizado.");
     } catch (err) {
       onErro(err, "Erro ao salvar usuário");
     } finally {
@@ -573,12 +614,17 @@ function ListaUsuarios({
   }
 
   async function excluir(u: UsuarioListado) {
-    if (!confirmar(`Excluir o usuário "${u.nome}"?`)) return;
+    const ok = await confirm({ mensagem: `Excluir o usuário "${u.nome}"?`, tom: "danger", textoConfirmar: "Excluir" });
+    if (!ok) return;
+    setExcluindoId(u.id);
     try {
       await api.delete(`/usuarios/${u.id}`);
       onAtualizado();
+      mostrarToast("Usuário excluído.");
     } catch (err) {
       onErro(err, "Erro ao excluir usuário");
+    } finally {
+      setExcluindoId(null);
     }
   }
 
@@ -595,6 +641,7 @@ function ListaUsuarios({
       await api.post(`/usuarios/${id}/resetar-senha`, { novaSenha });
       setResetandoId(null);
       setMensagem("Senha redefinida com sucesso.");
+      mostrarToast("Senha redefinida com sucesso.");
     } catch (err) {
       onErro(err, "Erro ao redefinir senha");
     } finally {
@@ -637,7 +684,7 @@ function ListaUsuarios({
                       <input type="checkbox" checked={form.ativo} onChange={(e) => setForm((f) => ({ ...f, ativo: e.target.checked }))} />
                     </td>
                     <td>
-                      <button disabled={salvando} onClick={() => salvar(u.id)}>Salvar</button>{" "}
+                      <Button loading={salvando} onClick={() => salvar(u.id)}>Salvar</Button>{" "}
                       <button disabled={salvando} onClick={() => setEditandoId(null)}>Cancelar</button>
                     </td>
                   </tr>
@@ -651,7 +698,7 @@ function ListaUsuarios({
                     <td>
                       <button onClick={() => iniciarEdicao(u)}>Editar</button>{" "}
                       <button onClick={() => iniciarReset(u)}>Resetar senha</button>{" "}
-                      <button className="danger" onClick={() => excluir(u)}>Excluir</button>
+                      <Button className="danger" loading={excluindoId === u.id} onClick={() => excluir(u)}>Excluir</Button>
                     </td>
                   </tr>
                 )}
@@ -663,9 +710,9 @@ function ListaUsuarios({
                           <label>Nova senha para {u.nome}</label>
                           <input type="password" value={novaSenha} onChange={(e) => setNovaSenha(e.target.value)} />
                         </div>
-                        <button className="primary" disabled={salvando || novaSenha.length < 6} onClick={() => resetarSenha(u.id)}>
+                        <Button className="primary" loading={salvando} disabled={novaSenha.length < 6} onClick={() => resetarSenha(u.id)}>
                           Confirmar
-                        </button>
+                        </Button>
                         <button disabled={salvando} onClick={() => setResetandoId(null)}>Cancelar</button>
                       </div>
                     </td>

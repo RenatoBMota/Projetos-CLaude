@@ -134,6 +134,8 @@ transferenciasRouter.post("/", requirePerfil(Perfil.ANALISTA), async (req, res) 
   }
 });
 
+const PAGE_SIZE_PADRAO = 20;
+
 const filaQuerySchema = z.object({
   status: z.nativeEnum(StatusTransferencia).optional(),
   origemId: z.string().optional(),
@@ -143,50 +145,64 @@ const filaQuerySchema = z.object({
   tratativaStatus: z.nativeEnum(StatusTratativa).optional(),
   dataInicio: z.coerce.date().optional(),
   dataFim: z.coerce.date().optional(),
+  page: z.coerce.number().int().positive().default(1),
+  pageSize: z.coerce.number().int().positive().max(100).default(PAGE_SIZE_PADRAO),
 });
 
-/** Fila de transferências visíveis para o usuário autenticado (origem ou destino). */
+/** Fila de transferências visíveis para o usuário autenticado (origem ou destino), paginada. */
 transferenciasRouter.get("/", async (req, res) => {
   const parsed = filaQuerySchema.safeParse(req.query);
   if (!parsed.success) {
     return res.status(400).json({ error: parsed.error.flatten() });
   }
-  const { status, origemId, destinoId, numeroNF, viagemNumero, tratativaStatus, dataInicio, dataFim } = parsed.data;
+  const { status, origemId, destinoId, numeroNF, viagemNumero, tratativaStatus, dataInicio, dataFim, page, pageSize } = parsed.data;
   const auth = req.auth!;
   const isAdmin = auth.perfil === Perfil.ADMINISTRADOR;
 
   const dataFimFimDoDia = dataFim ? new Date(dataFim.getTime() + 24 * 60 * 60 * 1000 - 1) : undefined;
 
-  const transferencias = await prisma.transferencia.findMany({
-    where: {
-      ...(status ? { status } : {}),
-      ...(origemId ? { origemId } : {}),
-      ...(destinoId ? { destinoId } : {}),
-      ...(numeroNF ? { numeroNF: { contains: numeroNF, mode: "insensitive" } } : {}),
-      ...(viagemNumero ? { viagemNumero: { contains: viagemNumero, mode: "insensitive" } } : {}),
-      ...(tratativaStatus ? { tratativaStatus } : {}),
-      ...(dataInicio || dataFimFimDoDia
-        ? {
-            dataPedido: {
-              ...(dataInicio ? { gte: dataInicio } : {}),
-              ...(dataFimFimDoDia ? { lte: dataFimFimDoDia } : {}),
-            },
-          }
-        : {}),
-      ...(isAdmin
-        ? {}
-        : {
-            OR: [
-              { origemId: { in: auth.unidadeIds } },
-              { destinoId: { in: auth.unidadeIds } },
-            ],
-          }),
-    },
-    include: { origem: true, destino: true, itens: true, transportadora: true },
-    orderBy: { createdAt: "desc" },
-  });
+  const where = {
+    ...(status ? { status } : {}),
+    ...(origemId ? { origemId } : {}),
+    ...(destinoId ? { destinoId } : {}),
+    ...(numeroNF ? { numeroNF: { contains: numeroNF, mode: "insensitive" as const } } : {}),
+    ...(viagemNumero ? { viagemNumero: { contains: viagemNumero, mode: "insensitive" as const } } : {}),
+    ...(tratativaStatus ? { tratativaStatus } : {}),
+    ...(dataInicio || dataFimFimDoDia
+      ? {
+          dataPedido: {
+            ...(dataInicio ? { gte: dataInicio } : {}),
+            ...(dataFimFimDoDia ? { lte: dataFimFimDoDia } : {}),
+          },
+        }
+      : {}),
+    ...(isAdmin
+      ? {}
+      : {
+          OR: [
+            { origemId: { in: auth.unidadeIds } },
+            { destinoId: { in: auth.unidadeIds } },
+          ],
+        }),
+  };
 
-  res.json(transferencias.map((t) => ({ ...t, otif: calcularOtif(t, t.itens) })));
+  const [total, transferencias] = await Promise.all([
+    prisma.transferencia.count({ where }),
+    prisma.transferencia.findMany({
+      where,
+      include: { origem: true, destino: true, itens: true, transportadora: true },
+      orderBy: { createdAt: "desc" },
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+    }),
+  ]);
+
+  res.json({
+    dados: transferencias.map((t) => ({ ...t, otif: calcularOtif(t, t.itens) })),
+    total,
+    pagina: page,
+    totalPaginas: Math.max(1, Math.ceil(total / pageSize)),
+  });
 });
 
 /**

@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, ApiError, baixarArquivo } from "../api/client";
 import { useAuth } from "../context/AuthContext";
+import { useToast } from "../context/ToastContext";
+import { Button } from "../components/Button";
 import { StatusBadge, temDivergencia } from "../components/StatusBadge";
 import { nomeUnidade, type Transferencia, type TipoDivergencia, type TipoEvento, type Transportadora, type StatusTratativa } from "../api/types";
 import { formatarData, formatarDataHora, formatarMoeda } from "../utils/formatar";
@@ -27,6 +29,7 @@ interface ConferenciaLinha {
 export function TransferenciaDetalhe() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { mostrarToast } = useToast();
   const [transferencia, setTransferencia] = useState<Transferencia | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(false);
@@ -39,9 +42,12 @@ export function TransferenciaDetalhe() {
     setCriandoDevolucao(true);
     try {
       const devolucao = await api.post<{ id: string }>(`/transferencias/${id}/devolucao`);
+      mostrarToast("Devolução criada com sucesso.");
       navigate(`/transferencias/${devolucao.id}`);
     } catch (err) {
-      setErro(err instanceof ApiError ? err.message : "Não foi possível criar a devolução");
+      const mensagem = err instanceof ApiError ? err.message : "Não foi possível criar a devolução";
+      setErro(mensagem);
+      mostrarToast(mensagem, "erro");
     } finally {
       setCriandoDevolucao(false);
     }
@@ -54,7 +60,9 @@ export function TransferenciaDetalhe() {
     try {
       await baixarArquivo(`/transferencias/${id}/danfe`, `DANFE-${transferencia?.numeroNF}.pdf`);
     } catch (err) {
-      setErro(err instanceof ApiError ? err.message : "Não foi possível baixar a DANFE");
+      const mensagem = err instanceof ApiError ? err.message : "Não foi possível baixar a DANFE";
+      setErro(mensagem);
+      mostrarToast(mensagem, "erro");
     } finally {
       setBaixandoDanfe(false);
     }
@@ -70,14 +78,17 @@ export function TransferenciaDetalhe() {
     recarregar().catch((err) => setErro(err.message));
   }, [id]);
 
-  async function acao<T>(fn: () => Promise<T>) {
+  async function acao<T>(fn: () => Promise<T>, mensagemSucesso = "Ação registrada com sucesso.") {
     setErro(null);
     setCarregando(true);
     try {
       await fn();
       await recarregar();
+      mostrarToast(mensagemSucesso);
     } catch (err) {
-      setErro(err instanceof ApiError ? err.message : "Erro ao executar ação");
+      const mensagem = err instanceof ApiError ? err.message : "Erro ao executar ação";
+      setErro(mensagem);
+      mostrarToast(mensagem, "erro");
     } finally {
       setCarregando(false);
     }
@@ -99,9 +110,9 @@ export function TransferenciaDetalhe() {
           {t.prioridade === "URGENTE" && <span className="badge danger" style={{ marginLeft: 8 }}>Urgente</span>}
           {t.numeroBonus && <span className="badge neutral" style={{ marginLeft: 8 }}>Bônus nº {t.numeroBonus}</span>}
         </span>
-        <button disabled={baixandoDanfe} onClick={baixarDanfe} style={{ fontSize: 14 }}>
-          {baixandoDanfe ? "Gerando DANFE..." : "Baixar DANFE"}
-        </button>
+        <Button loading={baixandoDanfe} onClick={baixarDanfe} style={{ fontSize: 14 }}>
+          Baixar DANFE
+        </Button>
       </h1>
       {erro && <div className="error-box">{erro}</div>}
 
@@ -182,9 +193,9 @@ export function TransferenciaDetalhe() {
                   Há itens de sobra ou quebra nesta transferência — crie uma devolução pra formalizar o retorno
                   físico da mercadoria à origem.
                 </p>
-                <button disabled={criandoDevolucao} onClick={criarDevolucao}>
-                  {criandoDevolucao ? "Criando..." : "Criar devolução"}
-                </button>
+                <Button loading={criandoDevolucao} onClick={criarDevolucao}>
+                  Criar devolução
+                </Button>
               </>
             )}
         </div>
@@ -237,13 +248,13 @@ export function TransferenciaDetalhe() {
       {(t.status === "CONFERIDO_OK" || t.status === "CONFERIDO_DIVERGENTE") && (
         <div className="card">
           <h2>{t.status === "CONFERIDO_OK" ? "Recebido OK" : "Recebido com divergência"}</h2>
-          <button
+          <Button
             className="primary"
-            disabled={carregando}
-            onClick={() => acao(() => api.post(`/transferencias/${t.id}/finalizar`))}
+            loading={carregando}
+            onClick={() => acao(() => api.post(`/transferencias/${t.id}/finalizar`), "Transferência finalizada.")}
           >
             Finalizar transferência
-          </button>
+          </Button>
         </div>
       )}
     </div>
@@ -263,7 +274,7 @@ function TratativaBloco({
 }: {
   transferencia: Transferencia;
   carregando: boolean;
-  acao: <T>(fn: () => Promise<T>) => Promise<void>;
+  acao: <T>(fn: () => Promise<T>, mensagemSucesso?: string) => Promise<void>;
 }) {
   const { usuario } = useAuth();
   const podeEditar = usuario && ["SUPERVISOR", "ADMINISTRADOR", "AUDITORIA"].includes(usuario.perfil);
@@ -309,22 +320,24 @@ function TratativaBloco({
         <label>Observação</label>
         <input value={observacao} onChange={(e) => setObservacao(e.target.value)} placeholder="O que está sendo feito para resolver..." />
       </div>
-      <button
+      <Button
         className="primary"
         style={{ marginTop: 12 }}
-        disabled={carregando}
+        loading={carregando}
         onClick={() =>
-          acao(() =>
-            api.patch(`/transferencias/${transferencia.id}/tratativa`, {
-              status,
-              prazo: prazo || undefined,
-              observacao: observacao || undefined,
-            }),
+          acao(
+            () =>
+              api.patch(`/transferencias/${transferencia.id}/tratativa`, {
+                status,
+                prazo: prazo || undefined,
+                observacao: observacao || undefined,
+              }),
+            "Tratativa salva.",
           )
         }
       >
         Salvar tratativa (assume como responsável)
-      </button>
+      </Button>
     </div>
   );
 }
@@ -362,7 +375,7 @@ function SeparacaoBloco({
 }: {
   transferencia: Transferencia;
   carregando: boolean;
-  acao: <T>(fn: () => Promise<T>) => Promise<void>;
+  acao: <T>(fn: () => Promise<T>, mensagemSucesso?: string) => Promise<void>;
 }) {
   const todosSeparados = transferencia.itens.every((i) => i.separado);
 
@@ -397,14 +410,15 @@ function SeparacaoBloco({
           ))}
         </tbody>
       </table>
-      <button
+      <Button
         className="primary"
         style={{ marginTop: 12 }}
-        disabled={!todosSeparados || carregando}
-        onClick={() => acao(() => api.post(`/transferencias/${transferencia.id}/concluir-separacao`))}
+        loading={carregando}
+        disabled={!todosSeparados}
+        onClick={() => acao(() => api.post(`/transferencias/${transferencia.id}/concluir-separacao`), "Separação concluída.")}
       >
         Separação concluída
-      </button>
+      </Button>
     </div>
   );
 }
@@ -416,13 +430,13 @@ function PontoControleBloco({
 }: {
   transferenciaId: string;
   carregando: boolean;
-  acao: <T>(fn: () => Promise<T>) => Promise<void>;
+  acao: <T>(fn: () => Promise<T>, mensagemSucesso?: string) => Promise<void>;
 }) {
   const [descricao, setDescricao] = useState("");
 
   async function registrar() {
     if (!descricao.trim()) return;
-    await acao(() => api.post(`/transferencias/${transferenciaId}/ponto-controle`, { descricao }));
+    await acao(() => api.post(`/transferencias/${transferenciaId}/ponto-controle`, { descricao }), "Ponto de controle registrado.");
     setDescricao("");
   }
 
@@ -438,18 +452,18 @@ function PontoControleBloco({
             placeholder="Ex.: Saiu do CD, chegou no polo X..."
           />
         </div>
-        <button disabled={carregando || !descricao.trim()} onClick={registrar}>
+        <Button loading={carregando} disabled={!descricao.trim()} onClick={registrar}>
           Registrar
-        </button>
+        </Button>
       </div>
-      <button
+      <Button
         className="primary"
         style={{ marginTop: 12 }}
-        disabled={carregando}
-        onClick={() => acao(() => api.post(`/transferencias/${transferenciaId}/confirmar-recebimento`))}
+        loading={carregando}
+        onClick={() => acao(() => api.post(`/transferencias/${transferenciaId}/confirmar-recebimento`), "Recebimento confirmado.")}
       >
         Confirmar recebimento
-      </button>
+      </Button>
     </div>
   );
 }
@@ -461,7 +475,7 @@ function CarregamentoBloco({
 }: {
   transferenciaId: string;
   carregando: boolean;
-  acao: <T>(fn: () => Promise<T>) => Promise<void>;
+  acao: <T>(fn: () => Promise<T>, mensagemSucesso?: string) => Promise<void>;
 }) {
   const [transportadoras, setTransportadoras] = useState<Transportadora[]>([]);
   const [transportadoraNome, setTransportadoraNome] = useState("");
@@ -509,23 +523,25 @@ function CarregamentoBloco({
           <input value={viagemNumero} onChange={(e) => setViagemNumero(e.target.value)} placeholder="Opcional" />
         </div>
       </div>
-      <button
+      <Button
         className="primary"
-        disabled={carregando}
+        loading={carregando}
         onClick={() =>
-          acao(() =>
-            api.post(`/transferencias/${transferenciaId}/carregar`, {
-              transportadoraNome: transportadoraNome || undefined,
-              valorFrete: valorFrete ? Number(valorFrete) : undefined,
-              veiculo,
-              motorista,
-              viagemNumero: viagemNumero || undefined,
-            }),
+          acao(
+            () =>
+              api.post(`/transferencias/${transferenciaId}/carregar`, {
+                transportadoraNome: transportadoraNome || undefined,
+                valorFrete: valorFrete ? Number(valorFrete) : undefined,
+                veiculo,
+                motorista,
+                viagemNumero: viagemNumero || undefined,
+              }),
+            "Transferência marcada como carregada.",
           )
         }
       >
         Marcar como Carregado
-      </button>
+      </Button>
     </div>
   );
 }
@@ -537,7 +553,7 @@ function ConferenciaBloco({
 }: {
   transferencia: Transferencia;
   carregando: boolean;
-  acao: <T>(fn: () => Promise<T>) => Promise<void>;
+  acao: <T>(fn: () => Promise<T>, mensagemSucesso?: string) => Promise<void>;
 }) {
   const [linhas, setLinhas] = useState<Record<string, ConferenciaLinha>>(() =>
     Object.fromEntries(
@@ -571,7 +587,7 @@ function ConferenciaBloco({
           }
         : {}),
     }));
-    await acao(() => api.post(`/transferencias/${transferencia.id}/conferencia`, { itens, numeroBonus }));
+    await acao(() => api.post(`/transferencias/${transferencia.id}/conferencia`, { itens, numeroBonus }), "Conferência registrada.");
   }
 
   return (
@@ -644,14 +660,15 @@ function ConferenciaBloco({
           })}
         </tbody>
       </table>
-      <button
+      <Button
         className="primary"
         style={{ marginTop: 12 }}
-        disabled={carregando || !/^\d+$/.test(numeroBonus)}
+        loading={carregando}
+        disabled={!/^\d+$/.test(numeroBonus)}
         onClick={enviar}
       >
         Registrar conferência
-      </button>
+      </Button>
     </div>
   );
 }

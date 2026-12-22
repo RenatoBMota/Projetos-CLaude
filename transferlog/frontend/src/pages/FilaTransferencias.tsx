@@ -3,7 +3,11 @@ import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
 import { StatusBadge, temDivergencia } from "../components/StatusBadge";
 import { StatusDot } from "../components/StatusDot";
+import { Button } from "../components/Button";
+import { Pagination } from "../components/Pagination";
 import { useAuth } from "../context/AuthContext";
+import { useConfirm } from "../context/ConfirmContext";
+import { useToast } from "../context/ToastContext";
 import { nomeUnidade, type StatusTransferencia, type StatusTratativa, type Transferencia, type Unidade } from "../api/types";
 import { formatarDataHora } from "../utils/formatar";
 
@@ -28,12 +32,25 @@ const STATUS_OPCOES: { valor: StatusFiltro; label: string }[] = [
   { valor: "CANCELADO", label: "Cancelado" },
 ];
 
+const PAGE_SIZE = 20;
+
+interface FilaTransferenciasResponse {
+  dados: Transferencia[];
+  total: number;
+  pagina: number;
+  totalPaginas: number;
+}
+
 export function FilaTransferencias() {
   const { usuario } = useAuth();
+  const { confirm } = useConfirm();
+  const { mostrarToast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const [unidades, setUnidades] = useState<Unidade[]>([]);
   const [transferencias, setTransferencias] = useState<Transferencia[] | null>(null);
+  const [paginacao, setPaginacao] = useState({ total: 0, totalPaginas: 1 });
   const [erro, setErro] = useState<string | null>(null);
+  const [excluindoId, setExcluindoId] = useState<string | null>(null);
   const isAdmin = usuario?.perfil === "ADMINISTRADOR";
 
   const origemId = searchParams.get("origemId") ?? "";
@@ -44,6 +61,7 @@ export function FilaTransferencias() {
   const tratativaStatus = (searchParams.get("tratativaStatus") ?? "") as StatusTratativa | "";
   const dataInicio = searchParams.get("dataInicio") ?? "";
   const dataFim = searchParams.get("dataFim") ?? "";
+  const pagina = Number(searchParams.get("page") ?? "1") || 1;
 
   function atualizarFiltro(chave: string, valor: string) {
     setSearchParams(
@@ -51,6 +69,18 @@ export function FilaTransferencias() {
         const next = new URLSearchParams(prev);
         if (valor) next.set(chave, valor);
         else next.delete(chave);
+        next.delete("page");
+        return next;
+      },
+      { replace: true },
+    );
+  }
+
+  function irParaPagina(novaPagina: number) {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.set("page", String(novaPagina));
         return next;
       },
       { replace: true },
@@ -73,27 +103,42 @@ export function FilaTransferencias() {
       if (tratativaStatus) params.set("tratativaStatus", tratativaStatus);
       if (dataInicio) params.set("dataInicio", dataInicio);
       if (dataFim) params.set("dataFim", dataFim);
+      params.set("page", String(pagina));
+      params.set("pageSize", String(PAGE_SIZE));
 
       api
-        .get<Transferencia[]>(`/transferencias?${params.toString()}`)
-        .then((dados) =>
-          setTransferencias(status === "FINALIZADO_DIVERGENTE" ? dados.filter((t) => temDivergencia(t.itens)) : dados),
-        )
+        .get<FilaTransferenciasResponse>(`/transferencias?${params.toString()}`)
+        .then((resposta) => {
+          setTransferencias(
+            status === "FINALIZADO_DIVERGENTE" ? resposta.dados.filter((t) => temDivergencia(t.itens)) : resposta.dados,
+          );
+          setPaginacao({ total: resposta.total, totalPaginas: resposta.totalPaginas });
+        })
         .catch((err) => setErro(err.message));
     }, 300);
 
     return () => clearTimeout(timer);
-  }, [origemId, destinoId, status, numeroNF, viagemNumero, tratativaStatus, dataInicio, dataFim]);
+  }, [origemId, destinoId, status, numeroNF, viagemNumero, tratativaStatus, dataInicio, dataFim, pagina]);
 
   async function excluir(t: Transferencia) {
-    if (!window.confirm(`Excluir a transferência do pedido ${t.numeroPedido} (NF ${t.numeroNF})? Essa ação não pode ser desfeita.`)) {
-      return;
-    }
+    const ok = await confirm({
+      titulo: "Excluir transferência",
+      mensagem: `Excluir a transferência do pedido ${t.numeroPedido} (NF ${t.numeroNF})? Essa ação não pode ser desfeita.`,
+      tom: "danger",
+      textoConfirmar: "Excluir",
+    });
+    if (!ok) return;
+    setExcluindoId(t.id);
     try {
       await api.delete(`/transferencias/${t.id}`);
       setTransferencias((prev) => prev?.filter((x) => x.id !== t.id) ?? null);
+      mostrarToast("Transferência excluída.");
     } catch (err) {
-      setErro(err instanceof Error ? err.message : "Não foi possível excluir a transferência");
+      const mensagem = err instanceof Error ? err.message : "Não foi possível excluir a transferência";
+      setErro(mensagem);
+      mostrarToast(mensagem, "erro");
+    } finally {
+      setExcluindoId(null);
     }
   }
 
@@ -204,7 +249,16 @@ export function FilaTransferencias() {
                   <td><StatusDot valor={t.otif?.onTime} titulo="On Time" /></td>
                   <td><Link to={`/transferencias/${t.id}`}>Ver</Link></td>
                   {isAdmin && (
-                    <td><button className="danger" onClick={() => excluir(t)}>Excluir</button></td>
+                    <td>
+                      <Button
+                        className="danger"
+                        loading={excluindoId === t.id}
+                        disabled={excluindoId !== null}
+                        onClick={() => excluir(t)}
+                      >
+                        Excluir
+                      </Button>
+                    </td>
                   )}
                 </tr>
               ))}
@@ -213,6 +267,13 @@ export function FilaTransferencias() {
               )}
             </tbody>
           </table>
+          <Pagination
+            pagina={pagina}
+            totalPaginas={paginacao.totalPaginas}
+            total={paginacao.total}
+            pageSize={PAGE_SIZE}
+            onPaginaChange={irParaPagina}
+          />
         </div>
       )}
     </div>

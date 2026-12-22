@@ -27,6 +27,7 @@ export function Layout({ children }: { children: ReactNode }) {
       <aside className="sidebar">
         <h1 style={{ fontSize: 18 }}>TransferLog</h1>
         <nav>
+          <span className="nav-section-label">Operação</span>
           <NavLink to="/" end>Painel</NavLink>
           <NavLink to="/atencao" style={{ display: "flex", alignItems: "center", gap: 6 }}>
             Atenção
@@ -47,13 +48,23 @@ export function Layout({ children }: { children: ReactNode }) {
           </NavLink>
           <NavLink to="/transferencias">Transferências</NavLink>
           <NavLink to="/upload">Upload de Nota</NavLink>
+
+          <span className="nav-section-label">Protocolos</span>
           <NavLink to="/protocolos">Protocolos</NavLink>
           <NavLink to="/protocolos/backlog">Backlog de produtos</NavLink>
           <NavLink to="/protocolos/importar">Importar solicitação</NavLink>
+
+          <span className="nav-section-label">Relatórios</span>
           <NavLink to="/relatorio">Relatório</NavLink>
           {isGerencial && <NavLink to="/dashboard-gerencial">Dashboard gerencial</NavLink>}
           {isGerencial && <NavLink to="/relatorios-gerenciais">Relatórios gerenciais</NavLink>}
-          {isAdmin && <NavLink to="/cadastros">Cadastros</NavLink>}
+
+          {isAdmin && (
+            <>
+              <span className="nav-section-label">Administração</span>
+              <NavLink to="/cadastros">Cadastros</NavLink>
+            </>
+          )}
         </nav>
         <div style={{ marginTop: 24, fontSize: 13, color: "var(--text-muted)" }}>
           <div>{usuario?.nome}</div>

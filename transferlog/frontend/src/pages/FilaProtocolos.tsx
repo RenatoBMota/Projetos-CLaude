@@ -2,8 +2,18 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
 import { StatusBadgeProtocolo } from "../components/StatusBadge";
+import { Pagination } from "../components/Pagination";
 import { nomeUnidade, type Protocolo, type StatusProtocolo, type TipoProtocolo, type Unidade } from "../api/types";
 import { formatarDataHora } from "../utils/formatar";
+
+const PAGE_SIZE = 20;
+
+interface FilaProtocolosResponse {
+  dados: Protocolo[];
+  total: number;
+  pagina: number;
+  totalPaginas: number;
+}
 
 const STATUS_OPCOES: { valor: StatusProtocolo; label: string }[] = [
   { valor: "IMPORTADO", label: "Importado" },
@@ -18,6 +28,7 @@ export function FilaProtocolos() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [unidades, setUnidades] = useState<Unidade[]>([]);
   const [protocolos, setProtocolos] = useState<Protocolo[] | null>(null);
+  const [paginacao, setPaginacao] = useState({ total: 0, totalPaginas: 1 });
   const [erro, setErro] = useState<string | null>(null);
 
   const origemId = searchParams.get("origemId") ?? "";
@@ -25,6 +36,7 @@ export function FilaProtocolos() {
   const status = (searchParams.get("status") ?? "") as StatusProtocolo | "";
   const tipo = (searchParams.get("tipo") ?? "") as TipoProtocolo | "";
   const numero = searchParams.get("numero") ?? "";
+  const pagina = Number(searchParams.get("page") ?? "1") || 1;
 
   function atualizarFiltro(chave: string, valor: string) {
     setSearchParams(
@@ -32,6 +44,18 @@ export function FilaProtocolos() {
         const next = new URLSearchParams(prev);
         if (valor) next.set(chave, valor);
         else next.delete(chave);
+        next.delete("page");
+        return next;
+      },
+      { replace: true },
+    );
+  }
+
+  function irParaPagina(novaPagina: number) {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.set("page", String(novaPagina));
         return next;
       },
       { replace: true },
@@ -50,15 +74,20 @@ export function FilaProtocolos() {
       if (status) params.set("status", status);
       if (tipo) params.set("tipo", tipo);
       if (numero) params.set("numero", numero);
+      params.set("page", String(pagina));
+      params.set("pageSize", String(PAGE_SIZE));
 
       api
-        .get<Protocolo[]>(`/protocolos?${params.toString()}`)
-        .then(setProtocolos)
+        .get<FilaProtocolosResponse>(`/protocolos?${params.toString()}`)
+        .then((resposta) => {
+          setProtocolos(resposta.dados);
+          setPaginacao({ total: resposta.total, totalPaginas: resposta.totalPaginas });
+        })
         .catch((err) => setErro(err.message));
     }, 300);
 
     return () => clearTimeout(timer);
-  }, [origemId, destinoId, status, tipo, numero]);
+  }, [origemId, destinoId, status, tipo, numero, pagina]);
 
   if (erro) return <div className="error-box">{erro}</div>;
 
@@ -150,6 +179,13 @@ export function FilaProtocolos() {
               )}
             </tbody>
           </table>
+          <Pagination
+            pagina={pagina}
+            totalPaginas={paginacao.totalPaginas}
+            total={paginacao.total}
+            pageSize={PAGE_SIZE}
+            onPaginaChange={irParaPagina}
+          />
         </div>
       )}
     </div>

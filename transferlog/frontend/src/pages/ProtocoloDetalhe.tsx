@@ -2,6 +2,9 @@ import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { api, ApiError } from "../api/client";
 import { useAuth } from "../context/AuthContext";
+import { useConfirm } from "../context/ConfirmContext";
+import { useToast } from "../context/ToastContext";
+import { Button } from "../components/Button";
 import { StatusBadgeItemProtocolo, StatusBadgeProtocolo } from "../components/StatusBadge";
 import { nomeUnidade, type Protocolo, type TipoEventoProtocolo } from "../api/types";
 import { formatarDataHora } from "../utils/formatar";
@@ -18,9 +21,11 @@ const LABEL_EVENTO: Record<TipoEventoProtocolo, string> = {
 export function ProtocoloDetalhe() {
   const { id } = useParams<{ id: string }>();
   const { usuario } = useAuth();
+  const { promptText } = useConfirm();
+  const { mostrarToast } = useToast();
   const [protocolo, setProtocolo] = useState<Protocolo | null>(null);
   const [erro, setErro] = useState<string | null>(null);
-  const [carregando, setCarregando] = useState(false);
+  const [acaoAtiva, setAcaoAtiva] = useState<string | null>(null);
   const [quantidades, setQuantidades] = useState<Record<string, string>>({});
 
   const podeConfirmarRecebimento =
@@ -37,16 +42,19 @@ export function ProtocoloDetalhe() {
     recarregar().catch((err) => setErro(err.message));
   }, [id]);
 
-  async function acao<T>(fn: () => Promise<T>) {
+  async function acao<T>(chave: string, fn: () => Promise<T>, mensagemSucesso: string) {
     setErro(null);
-    setCarregando(true);
+    setAcaoAtiva(chave);
     try {
       await fn();
       await recarregar();
+      mostrarToast(mensagemSucesso);
     } catch (err) {
-      setErro(err instanceof ApiError ? err.message : "Erro ao executar ação");
+      const mensagem = err instanceof ApiError ? err.message : "Erro ao executar ação";
+      setErro(mensagem);
+      mostrarToast(mensagem, "erro");
     } finally {
-      setCarregando(false);
+      setAcaoAtiva(null);
     }
   }
 
@@ -56,23 +64,39 @@ export function ProtocoloDetalhe() {
       setErro("Informe uma quantidade válida (inteiro maior que zero) para confirmar o recebimento.");
       return;
     }
-    acao(async () => {
-      await api.post(`/protocolos/itens/${itemId}/recebimento`, { quantidade: valor });
-      setQuantidades((prev) => ({ ...prev, [itemId]: "" }));
+    acao(
+      `confirmar-${itemId}`,
+      async () => {
+        await api.post(`/protocolos/itens/${itemId}/recebimento`, { quantidade: valor });
+        setQuantidades((prev) => ({ ...prev, [itemId]: "" }));
+      },
+      "Recebimento confirmado.",
+    );
+  }
+
+  async function cancelarItem(itemId: string) {
+    const justificativa = await promptText({
+      titulo: "Cancelar item",
+      mensagem: "Essa ação não pode ser desfeita.",
+      label: "Justificativa",
+      placeholder: "Motivo do cancelamento...",
+      textoConfirmar: "Cancelar item",
     });
+    if (!justificativa) return;
+    acao(`cancelar-${itemId}`, () => api.post(`/protocolos/itens/${itemId}/cancelar`, { justificativa }), "Item cancelado.");
   }
 
-  function cancelarItem(itemId: string) {
-    const justificativa = window.prompt("Justificativa para cancelar este item:");
-    if (!justificativa?.trim()) return;
-    acao(() => api.post(`/protocolos/itens/${itemId}/cancelar`, { justificativa }));
-  }
-
-  function cancelarProtocolo() {
+  async function cancelarProtocolo() {
     if (!id) return;
-    const justificativa = window.prompt("Justificativa para cancelar este protocolo inteiro:");
-    if (!justificativa?.trim()) return;
-    acao(() => api.post(`/protocolos/${id}/cancelar`, { justificativa }));
+    const justificativa = await promptText({
+      titulo: "Cancelar protocolo",
+      mensagem: "Essa ação cancela o protocolo inteiro e não pode ser desfeita.",
+      label: "Justificativa",
+      placeholder: "Motivo do cancelamento...",
+      textoConfirmar: "Cancelar protocolo",
+    });
+    if (!justificativa) return;
+    acao("protocolo", () => api.post(`/protocolos/${id}/cancelar`, { justificativa }), "Protocolo cancelado.");
   }
 
   if (erro && !protocolo) return <div className="error-box">{erro}</div>;
@@ -106,7 +130,14 @@ export function ProtocoloDetalhe() {
         )}
         {podeCancelar && p.status !== "CANCELADO" && p.status !== "CONCLUIDO" && (
           <div className="actions">
-            <button className="danger" disabled={carregando} onClick={cancelarProtocolo}>Cancelar protocolo</button>
+            <Button
+              className="danger"
+              loading={acaoAtiva === "protocolo"}
+              disabled={acaoAtiva !== null}
+              onClick={cancelarProtocolo}
+            >
+              Cancelar protocolo
+            </Button>
           </div>
         )}
       </div>
@@ -141,7 +172,13 @@ export function ProtocoloDetalhe() {
                           value={quantidades[item.id] ?? ""}
                           onChange={(e) => setQuantidades((prev) => ({ ...prev, [item.id]: e.target.value }))}
                         />
-                        <button disabled={carregando} onClick={() => confirmarRecebimento(item.id)}>Confirmar</button>
+                        <Button
+                          loading={acaoAtiva === `confirmar-${item.id}`}
+                          disabled={acaoAtiva !== null}
+                          onClick={() => confirmarRecebimento(item.id)}
+                        >
+                          Confirmar
+                        </Button>
                       </div>
                     ) : (
                       "—"
@@ -151,7 +188,14 @@ export function ProtocoloDetalhe() {
                 {podeCancelar && (
                   <td>
                     {podeMexerNoItem(item.status) && (
-                      <button className="danger" disabled={carregando} onClick={() => cancelarItem(item.id)}>Cancelar item</button>
+                      <Button
+                        className="danger"
+                        loading={acaoAtiva === `cancelar-${item.id}`}
+                        disabled={acaoAtiva !== null}
+                        onClick={() => cancelarItem(item.id)}
+                      >
+                        Cancelar item
+                      </Button>
                     )}
                   </td>
                 )}

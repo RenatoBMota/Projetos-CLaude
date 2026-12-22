@@ -107,6 +107,8 @@ protocolosRouter.post("/", requirePerfil(Perfil.ANALISTA, Perfil.SUPERVISOR), as
   }
 });
 
+const PAGE_SIZE_PADRAO = 20;
+
 const filaQuerySchema = z.object({
   status: z.nativeEnum(StatusProtocolo).optional(),
   tipo: z.nativeEnum(TipoProtocolo).optional(),
@@ -116,37 +118,51 @@ const filaQuerySchema = z.object({
   responsavelId: z.string().optional(),
   dataInicio: z.coerce.date().optional(),
   dataFim: z.coerce.date().optional(),
+  page: z.coerce.number().int().positive().default(1),
+  pageSize: z.coerce.number().int().positive().max(100).default(PAGE_SIZE_PADRAO),
 });
 
-/** Fila de protocolos visíveis para o usuário autenticado (origem ou destino). */
+/** Fila de protocolos visíveis para o usuário autenticado (origem ou destino), paginada. */
 protocolosRouter.get("/", async (req, res) => {
   const parsed = filaQuerySchema.safeParse(req.query);
   if (!parsed.success) {
     return res.status(400).json({ error: parsed.error.flatten() });
   }
-  const { status, tipo, origemId, destinoId, numero, responsavelId, dataInicio, dataFim } = parsed.data;
+  const { status, tipo, origemId, destinoId, numero, responsavelId, dataInicio, dataFim, page, pageSize } = parsed.data;
   const auth = req.auth!;
   const isAdmin = auth.perfil === Perfil.ADMINISTRADOR;
   const dataFimFimDoDia = dataFim ? new Date(dataFim.getTime() + 24 * 60 * 60 * 1000 - 1) : undefined;
 
-  const protocolos = await prisma.protocolo.findMany({
-    where: {
-      ...(status ? { status } : {}),
-      ...(tipo ? { tipo } : {}),
-      ...(origemId ? { origemId } : {}),
-      ...(destinoId ? { destinoId } : {}),
-      ...(numero ? { numero: { contains: numero, mode: "insensitive" } } : {}),
-      ...(responsavelId ? { responsavelId } : {}),
-      ...(dataInicio || dataFimFimDoDia
-        ? { createdAt: { ...(dataInicio ? { gte: dataInicio } : {}), ...(dataFimFimDoDia ? { lte: dataFimFimDoDia } : {}) } }
-        : {}),
-      ...(isAdmin ? {} : { OR: [{ origemId: { in: auth.unidadeIds } }, { destinoId: { in: auth.unidadeIds } }] }),
-    },
-    include: { origem: true, destino: true, responsavel: { select: { id: true, nome: true } }, itens: true },
-    orderBy: { createdAt: "desc" },
-  });
+  const where = {
+    ...(status ? { status } : {}),
+    ...(tipo ? { tipo } : {}),
+    ...(origemId ? { origemId } : {}),
+    ...(destinoId ? { destinoId } : {}),
+    ...(numero ? { numero: { contains: numero, mode: "insensitive" as const } } : {}),
+    ...(responsavelId ? { responsavelId } : {}),
+    ...(dataInicio || dataFimFimDoDia
+      ? { createdAt: { ...(dataInicio ? { gte: dataInicio } : {}), ...(dataFimFimDoDia ? { lte: dataFimFimDoDia } : {}) } }
+      : {}),
+    ...(isAdmin ? {} : { OR: [{ origemId: { in: auth.unidadeIds } }, { destinoId: { in: auth.unidadeIds } }] }),
+  };
 
-  res.json(protocolos);
+  const [total, protocolos] = await Promise.all([
+    prisma.protocolo.count({ where }),
+    prisma.protocolo.findMany({
+      where,
+      include: { origem: true, destino: true, responsavel: { select: { id: true, nome: true } }, itens: true },
+      orderBy: { createdAt: "desc" },
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+    }),
+  ]);
+
+  res.json({
+    dados: protocolos,
+    total,
+    pagina: page,
+    totalPaginas: Math.max(1, Math.ceil(total / pageSize)),
+  });
 });
 
 /** Painel de backlog: fila por rota, SKUs pendentes/atendidos e idade do backlog. */

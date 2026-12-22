@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { ApiError } from "../api/client";
+import { Button } from "../components/Button";
 
 export function Login() {
   const { login } = useAuth();
@@ -41,9 +42,9 @@ export function Login() {
           <label>Senha</label>
           <input type="password" value={senha} onChange={(e) => setSenha(e.target.value)} required />
         </div>
-        <button type="submit" className="primary" disabled={carregando} style={{ width: "100%" }}>
-          {carregando ? "Entrando..." : "Entrar"}
-        </button>
+        <Button type="submit" className="primary" loading={carregando} style={{ width: "100%" }}>
+          Entrar
+        </Button>
       </form>
     </div>
   );

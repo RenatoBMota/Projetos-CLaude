@@ -3,6 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { api, ApiError } from "../api/client";
 import { nomeUnidade, type Prioridade, type Unidade } from "../api/types";
 import { formatarData, formatarDataHora } from "../utils/formatar";
+import { Button } from "../components/Button";
+import { useToast } from "../context/ToastContext";
 
 interface NfeItemEditavel {
   codigoInterno: string;
@@ -37,6 +39,7 @@ interface ResumoResponse {
 
 export function UploadNota() {
   const navigate = useNavigate();
+  const { mostrarToast } = useToast();
   const [arquivo, setArquivo] = useState<File | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [resumo, setResumo] = useState<ResumoResponse | null>(null);
@@ -147,9 +150,12 @@ export function UploadNota() {
         prioridade,
         itens,
       });
+      mostrarToast(`Transferência do pedido ${campos.numeroPedido} criada com sucesso.`);
       navigate(`/transferencias/${transferencia.id}`);
     } catch (err) {
-      setErro(err instanceof ApiError ? err.message : "Não foi possível criar a transferência");
+      const mensagem = err instanceof ApiError ? err.message : "Não foi possível criar a transferência";
+      setErro(mensagem);
+      mostrarToast(mensagem, "erro");
     } finally {
       setCarregando(false);
     }
@@ -280,9 +286,9 @@ export function UploadNota() {
           <button style={{ marginTop: 12 }} onClick={adicionarItem}>+ Adicionar item</button>
         </div>
         <div className="actions">
-          <button className="primary" disabled={carregando || itens.length === 0 || !dataPedido} onClick={criarTransferencia}>
-            {carregando ? "Criando..." : "Criar Transferência"}
-          </button>
+          <Button className="primary" loading={carregando} disabled={itens.length === 0 || !dataPedido} onClick={criarTransferencia}>
+            Criar Transferência
+          </Button>
           <button onClick={() => { setResumo(null); setArquivo(null); }}>Cancelar</button>
         </div>
       </div>

@@ -2,9 +2,12 @@ import { useEffect, useState, type DragEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, ApiError } from "../api/client";
 import { nomeUnidade, type PreviaImportacaoProtocolo, type Protocolo, type TipoProtocolo, type Unidade } from "../api/types";
+import { Button } from "../components/Button";
+import { useToast } from "../context/ToastContext";
 
 export function ImportacaoProtocolo() {
   const navigate = useNavigate();
+  const { mostrarToast } = useToast();
   const [unidades, setUnidades] = useState<Unidade[]>([]);
   const [tipo, setTipo] = useState<TipoProtocolo>("PEDIDO");
   const [origemId, setOrigemId] = useState("");
@@ -72,9 +75,12 @@ export function ImportacaoProtocolo() {
         erros: previa.erros,
         linhas: previa.linhas,
       });
+      mostrarToast(`Protocolo ${protocolo.numero} criado com sucesso.`);
       navigate(`/protocolos/${protocolo.id}`);
     } catch (err) {
-      setErro(err instanceof ApiError ? err.message : "Não foi possível criar o protocolo");
+      const mensagem = err instanceof ApiError ? err.message : "Não foi possível criar o protocolo";
+      setErro(mensagem);
+      mostrarToast(mensagem, "erro");
     } finally {
       setCarregando(false);
     }
@@ -150,13 +156,14 @@ export function ImportacaoProtocolo() {
         </div>
 
         <div className="actions">
-          <button
+          <Button
             className="primary"
-            disabled={carregando || previa.linhas.length === 0 || !origemId || !destinoId}
+            loading={carregando}
+            disabled={previa.linhas.length === 0 || !origemId || !destinoId}
             onClick={confirmarImportacao}
           >
-            {carregando ? "Importando..." : "Confirmar importação"}
-          </button>
+            Confirmar importação
+          </Button>
           <button onClick={() => { setPrevia(null); setArquivo(null); }}>Cancelar</button>
         </div>
       </div>
