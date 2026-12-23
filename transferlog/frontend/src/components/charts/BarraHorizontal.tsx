@@ -20,7 +20,11 @@ interface BarraHorizontalProps {
  */
 export function BarraHorizontal({ itens, tomPadrao = "accent", vazio = "Sem dados" }: BarraHorizontalProps) {
   if (itens.length === 0) {
-    return <p style={{ color: "var(--text-muted)" }}>{vazio}</p>;
+    return (
+      <div className="barra-lista__vazio">
+        <p style={{ color: "var(--text-muted)", margin: 0 }}>{vazio}</p>
+      </div>
+    );
   }
 
   const maxValor = Math.max(...itens.map((i) => i.valor), 1);

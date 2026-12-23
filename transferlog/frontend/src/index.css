@@ -199,7 +199,7 @@ th {
 .main {
   flex: 1;
   min-width: 0;
-  padding: 24px 32px;
+  padding: 24px 32px 48px;
   max-width: 1100px;
 }
 
@@ -533,6 +533,12 @@ th {
   flex-direction: column;
   gap: 10px;
 }
+.barra-lista__vazio {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 72px;
+}
 .barra-linha {
   display: grid;
   grid-template-columns: minmax(0, 1.4fr) minmax(70px, 130px) auto;
@@ -814,6 +820,21 @@ th {
   fill: var(--accent);
   stroke: var(--surface);
   stroke-width: 3;
+}
+.trend-chart__regressao {
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+  stroke-linecap: round;
+  opacity: 0.75;
+}
+.trend-chart__header {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-bottom: 4px;
 }
 .trend-chart__rotulo-final {
   fill: var(--text-h);

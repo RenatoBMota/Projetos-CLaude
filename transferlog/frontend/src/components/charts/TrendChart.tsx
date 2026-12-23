@@ -49,6 +49,31 @@ export function TrendChart({ pontos, formatarValor = (v) => String(v), vazio = "
   const linha = pontos.map((p, i) => `${i === 0 ? "M" : "L"}${x(i).toFixed(1)},${y(p.valor).toFixed(1)}`).join(" ");
   const area = `${linha} L${x(n - 1).toFixed(1)},${PLOT_Y1} L${x(0).toFixed(1)},${PLOT_Y1} Z`;
 
+  // Regressão linear simples (mínimos quadrados), só sobre os dias já decorridos —
+  // dias futuros do período vêm zerados por preenchimento e não são "queda" real.
+  const hojeISO = new Date().toISOString().slice(0, 10);
+  const m = pontos.filter((p) => p.data <= hojeISO).length || n;
+  const mediaI = (m - 1) / 2;
+  const mediaValor = pontos.slice(0, m).reduce((acc, p) => acc + p.valor, 0) / m;
+  let numerador = 0;
+  let denominador = 0;
+  for (let i = 0; i < m; i++) {
+    numerador += (i - mediaI) * (pontos[i].valor - mediaValor);
+    denominador += (i - mediaI) ** 2;
+  }
+  const inclinacao = denominador === 0 ? 0 : numerador / denominador;
+  const intercepto = mediaValor - inclinacao * mediaI;
+  const regressaoInicio = intercepto;
+  const regressaoFim = intercepto + inclinacao * (m - 1);
+  const variacaoRelativa = mediaValor > 0 ? (inclinacao * (m - 1)) / mediaValor : 0;
+  const direcao: "alta" | "queda" | "estavel" =
+    m < 2 || Math.abs(variacaoRelativa) < 0.05 ? "estavel" : variacaoRelativa > 0 ? "alta" : "queda";
+  const TEXTO_DIRECAO: Record<typeof direcao, string> = {
+    alta: "↑ Tendência de alta",
+    queda: "↓ Tendência de queda",
+    estavel: "→ Estável",
+  };
+
   const ticksY = [0, 0.5, 1].map((f) => ({
     y: PLOT_Y1 - f * PLOT_H,
     valor: Math.round(domainMax * f),
@@ -74,8 +99,17 @@ export function TrendChart({ pontos, formatarValor = (v) => String(v), vazio = "
   const ultimoY = y(ultimo.valor);
   const rotuloFinalEsquerda = ultimoX > VB_W - 56;
 
+  function yClamp(valor: number): number {
+    return Math.min(Math.max(y(valor), PLOT_Y0 - 4), PLOT_Y1 + 4);
+  }
+
   return (
     <div className="trend-chart">
+      {m >= 2 && (
+        <div className="trend-chart__header">
+          <span className="badge neutral">{TEXTO_DIRECAO[direcao]}</span>
+        </div>
+      )}
       <svg
         ref={svgRef}
         viewBox={`0 0 ${VB_W} ${VB_H}`}
@@ -107,6 +141,12 @@ export function TrendChart({ pontos, formatarValor = (v) => String(v), vazio = "
         ))}
 
         <path d={area} className="trend-chart__area" style={{ fill: `url(#${gradId})` }} />
+        {m >= 2 && (
+          <path
+            d={`M${x(0).toFixed(1)},${yClamp(regressaoInicio).toFixed(1)} L${x(m - 1).toFixed(1)},${yClamp(regressaoFim).toFixed(1)}`}
+            className="trend-chart__regressao"
+          />
+        )}
         <path d={linha} className="trend-chart__linha" />
 
         <circle cx={ultimoX} cy={ultimoY} r={5.5} className="trend-chart__ponto-atual" />
