@@ -1,4 +1,4 @@
-import { Prioridade, StatusTratativa } from "@prisma/client";
+import { Prioridade, StatusTratativa, TipoDivergencia, TipoProtocolo } from "@prisma/client";
 import { prisma } from "../prisma";
 import { calcularOtif } from "./otifService";
 import { nomeUnidade } from "./unidadeService";
@@ -96,6 +96,11 @@ export async function relatorioDivergenciasRecorrentes(dataInicio: Date, dataFim
     include: { itens: true, origem: true },
   });
 
+  const protocolos = await prisma.protocolo.findMany({
+    where: { tipo: TipoProtocolo.AJUSTE_GERENCIAL, updatedAt: { gte: dataInicio, lte: dataFim } },
+    include: { itens: true, origem: true },
+  });
+
   interface Acc { ocorrencias: number; qtdDivergente: number; ultimaOcorrenciaMs: number }
   const grupos: Record<string, Acc> = {};
 
@@ -110,6 +115,17 @@ export async function relatorioDivergenciasRecorrentes(dataInicio: Date, dataFim
         grupos[chave].ultimaOcorrenciaMs,
         (t.dataConferencia ?? t.dataPedido).getTime(),
       );
+    }
+  }
+
+  for (const p of protocolos) {
+    for (const item of p.itens) {
+      if (!item.divergenciaTipo) continue;
+      const chave = `${item.codigoInterno} - ${item.descricao} (${nomeUnidade(p.origem)})`;
+      grupos[chave] ??= { ocorrencias: 0, qtdDivergente: 0, ultimaOcorrenciaMs: 0 };
+      grupos[chave].ocorrencias += 1;
+      grupos[chave].qtdDivergente += item.divergenciaQtd ?? 0;
+      grupos[chave].ultimaOcorrenciaMs = Math.max(grupos[chave].ultimaOcorrenciaMs, p.updatedAt.getTime());
     }
   }
 
@@ -130,22 +146,41 @@ export async function relatorioAgingTratativas() {
     include: { origem: true, destino: true, tratativaResponsavel: { select: { id: true, nome: true } } },
   });
 
+  const protocolos = await prisma.protocolo.findMany({
+    where: { tratativaStatus: { in: [StatusTratativa.ABERTA, StatusTratativa.EM_ANDAMENTO] } },
+    include: { origem: true, destino: true, tratativaResponsavel: { select: { id: true, nome: true } } },
+  });
+
   const agora = new Date();
-  return transferencias
-    .map((t) => ({
-      id: t.id,
-      numeroNF: t.numeroNF,
-      numeroPedido: t.numeroPedido,
-      origem: nomeUnidade(t.origem),
-      destino: nomeUnidade(t.destino),
-      status: t.tratativaStatus,
-      responsavel: t.tratativaResponsavel?.nome ?? null,
-      prazo: t.tratativaPrazo,
-      diasEmAberto: t.dataConferencia
-        ? Math.floor((agora.getTime() - t.dataConferencia.getTime()) / (1000 * 60 * 60 * 24))
-        : null,
-    }))
-    .sort((a, b) => (b.diasEmAberto ?? 0) - (a.diasEmAberto ?? 0));
+  const dasTransferencias = transferencias.map((t) => ({
+    id: t.id,
+    origemTipo: "Transferência" as const,
+    numeroNF: t.numeroNF,
+    numeroPedido: t.numeroPedido,
+    origem: nomeUnidade(t.origem),
+    destino: nomeUnidade(t.destino),
+    status: t.tratativaStatus,
+    responsavel: t.tratativaResponsavel?.nome ?? null,
+    prazo: t.tratativaPrazo,
+    diasEmAberto: t.dataConferencia
+      ? Math.floor((agora.getTime() - t.dataConferencia.getTime()) / (1000 * 60 * 60 * 24))
+      : null,
+  }));
+
+  const dosProtocolos = protocolos.map((p) => ({
+    id: p.id,
+    origemTipo: "Ajuste gerencial" as const,
+    numeroNF: p.numero,
+    numeroPedido: "—",
+    origem: nomeUnidade(p.origem),
+    destino: nomeUnidade(p.destino),
+    status: p.tratativaStatus,
+    responsavel: p.tratativaResponsavel?.nome ?? null,
+    prazo: p.tratativaPrazo,
+    diasEmAberto: Math.floor((agora.getTime() - p.updatedAt.getTime()) / (1000 * 60 * 60 * 24)),
+  }));
+
+  return [...dasTransferencias, ...dosProtocolos].sort((a, b) => (b.diasEmAberto ?? 0) - (a.diasEmAberto ?? 0));
 }
 
 /** Relatório 5: frequência e custo das transferências urgentes vs. normais — apoia decisão de estoque de segurança. */
@@ -175,15 +210,27 @@ export async function relatorioUrgencias(dataInicio: Date, dataFim: Date) {
   };
 }
 
-/** Relatório 6: motivos de devolução (sobra/quebra) por volume — aponta problema de compra/previsão de demanda. */
+const TIPOS_DIVERGENCIA_DEVOLUCAO: TipoDivergencia[] = [TipoDivergencia.SOBROU, TipoDivergencia.QUEBRADO];
+
+/**
+ * Relatório 6: motivos de devolução (sobra/quebra) por volume — aponta problema de compra/previsão de demanda.
+ * Soma também as divergências de sobra/quebra liberadas em protocolos de Ajuste gerencial: não há uma
+ * devolução física nesse caso (é só ajuste de papel), mas o motivo é o mesmo e entra na mesma estatística.
+ */
 export async function relatorioMotivosDevolucao(dataInicio: Date, dataFim: Date) {
   const devolucoes = await prisma.transferencia.findMany({
     where: { transferenciaOrigemId: { not: null }, dataPedido: { gte: dataInicio, lte: dataFim } },
     include: { itens: true, transferenciaOrigem: { include: { itens: true } } },
   });
 
+  const protocolos = await prisma.protocolo.findMany({
+    where: { tipo: TipoProtocolo.AJUSTE_GERENCIAL, updatedAt: { gte: dataInicio, lte: dataFim } },
+    include: { itens: true },
+  });
+
   interface Acc { ocorrencias: number; quantidadeTotal: number }
   const porMotivo: Record<string, Acc> = {};
+  let totalDevolucoes = devolucoes.length;
 
   for (const dev of devolucoes) {
     for (const item of dev.itens) {
@@ -195,8 +242,18 @@ export async function relatorioMotivosDevolucao(dataInicio: Date, dataFim: Date)
     }
   }
 
+  for (const p of protocolos) {
+    for (const item of p.itens) {
+      if (!item.divergenciaTipo || !TIPOS_DIVERGENCIA_DEVOLUCAO.includes(item.divergenciaTipo)) continue;
+      porMotivo[item.divergenciaTipo] ??= { ocorrencias: 0, quantidadeTotal: 0 };
+      porMotivo[item.divergenciaTipo].ocorrencias += 1;
+      porMotivo[item.divergenciaTipo].quantidadeTotal += item.divergenciaQtd ?? 0;
+      totalDevolucoes += 1;
+    }
+  }
+
   return {
-    totalDevolucoes: devolucoes.length,
+    totalDevolucoes,
     porMotivo: Object.entries(porMotivo)
       .map(([motivo, v]) => ({ motivo, ocorrencias: v.ocorrencias, quantidadeTotal: v.quantidadeTotal }))
       .sort((a, b) => b.quantidadeTotal - a.quantidadeTotal),

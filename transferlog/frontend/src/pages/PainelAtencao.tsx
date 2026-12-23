@@ -2,14 +2,17 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api/client";
 import { StatusBadge } from "../components/StatusBadge";
-import { nomeUnidade, type Transferencia } from "../api/types";
+import { nomeUnidade, type Protocolo, type Transferencia } from "../api/types";
 import { formatarDataHora } from "../utils/formatar";
 
 interface DadosAtencao {
   atrasadas: Transferencia[];
   emRisco: Transferencia[];
   paradas: Transferencia[];
+  divergenciasProtocolo: Protocolo[];
 }
+
+const LABEL_TRATATIVA: Record<string, string> = { ABERTA: "Aberta", EM_ANDAMENTO: "Em andamento" };
 
 function TabelaAtencao({ titulo, subtitulo, itens }: { titulo: string; subtitulo: string; itens: Transferencia[] }) {
   return (
@@ -41,6 +44,51 @@ function TabelaAtencao({ titulo, subtitulo, itens }: { titulo: string; subtitulo
                 <td><StatusBadge status={t.status} itens={t.itens} /></td>
                 <td>{formatarDataHora(t.prazoPrevisto)}</td>
                 <td><Link to={`/transferencias/${t.id}`}>Ver</Link></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+}
+
+function TabelaDivergenciasProtocolo({ itens }: { itens: Protocolo[] }) {
+  return (
+    <div className="card">
+      <h2>Divergências de Ajuste gerencial ({itens.length})</h2>
+      <p style={{ color: "var(--text-muted)", marginTop: -8 }}>
+        Protocolos liberados com divergência cuja tratativa ainda não foi fechada.
+      </p>
+      {itens.length === 0 ? (
+        <p style={{ color: "var(--text-muted)" }}>Nenhuma divergência pendente de tratativa.</p>
+      ) : (
+        <table>
+          <thead>
+            <tr>
+              <th>Protocolo</th>
+              <th>Origem</th>
+              <th>Destino</th>
+              <th>Tratativa</th>
+              <th>Responsável</th>
+              <th>Prazo</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {itens.map((p) => (
+              <tr key={p.id}>
+                <td>{p.numero}</td>
+                <td>{nomeUnidade(p.origem)}</td>
+                <td>{nomeUnidade(p.destino)}</td>
+                <td>
+                  <span className={`badge ${p.tratativaStatus === "ABERTA" ? "warn" : "neutral"}`}>
+                    {LABEL_TRATATIVA[p.tratativaStatus ?? ""] ?? p.tratativaStatus}
+                  </span>
+                </td>
+                <td>{p.tratativaResponsavel?.nome ?? "Ninguém assumiu ainda"}</td>
+                <td>{p.tratativaPrazo ? formatarDataHora(p.tratativaPrazo) : "—"}</td>
+                <td><Link to={`/protocolos/${p.id}`}>Ver</Link></td>
               </tr>
             ))}
           </tbody>
@@ -82,6 +130,7 @@ export function PainelAtencao() {
         subtitulo="Mais de 24h na mesma etapa, sem estar necessariamente atrasada ainda."
         itens={dados.paradas}
       />
+      <TabelaDivergenciasProtocolo itens={dados.divergenciasProtocolo} />
     </div>
   );
 }

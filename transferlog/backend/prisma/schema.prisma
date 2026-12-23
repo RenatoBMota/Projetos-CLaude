@@ -128,6 +128,7 @@ model Usuario {
   eventos               EventoAuditoria[]
   tratativasResponsavel Transferencia[]   @relation("TratativaResponsavel")
   protocolosResponsavel Protocolo[]       @relation("ProtocoloResponsavel")
+  protocolosTratativaResponsavel Protocolo[] @relation("ProtocoloTratativaResponsavel")
   protocoloImportacoes  ProtocoloImportacao[]
   protocoloRecebimentos ProtocoloRecebimento[]
   protocoloHistorico    ProtocoloHistorico[]
@@ -299,6 +300,14 @@ model Protocolo {
   // Transferências (NFs) que já conciliaram total ou parcialmente este protocolo.
   transferenciasConciliadas Transferencia[] @relation("ProtocoloConciliado")
 
+  // Tratativa da divergência encontrada ao liberar itens do Ajuste gerencial —
+  // mesmo campo/fluxo usado pela Transferencia, fecha o loop com responsável e prazo.
+  tratativaStatus        StatusTratativa?
+  tratativaResponsavelId String?
+  tratativaResponsavel   Usuario?         @relation("ProtocoloTratativaResponsavel", fields: [tratativaResponsavelId], references: [id])
+  tratativaPrazo         DateTime?
+  tratativaObservacao    String?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -317,6 +326,12 @@ model ProtocoloItem {
   quantidadeAtendida   Int                 @default(0)
   quantidadePendente   Int
   status               StatusProtocoloItem @default(PENDENTE)
+
+  // Divergência encontrada ao liberar o item (modalidade Ajuste gerencial) —
+  // mesma taxonomia da conferência de Transferencia (ItemTransferencia).
+  divergenciaTipo TipoDivergencia?
+  divergenciaQtd  Int?
+  divergenciaObs  String?
 
   recebimentos ProtocoloRecebimento[]
   historico    ProtocoloHistorico[]

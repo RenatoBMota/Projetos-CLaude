@@ -179,6 +179,9 @@ export interface ProtocoloItem {
   quantidadeAtendida: number;
   quantidadePendente: number;
   status: StatusProtocoloItem;
+  divergenciaTipo: TipoDivergencia | null;
+  divergenciaQtd: number | null;
+  divergenciaObs: string | null;
   recebimentos?: ProtocoloRecebimento[];
 }
 
@@ -214,6 +217,11 @@ export interface Protocolo {
   importacao?: ProtocoloImportacao;
   historico?: ProtocoloHistoricoEntry[];
   transferenciasConciliadas?: { id: string; numeroNF: string; serie: string; status: StatusTransferencia }[];
+  tratativaStatus: StatusTratativa | null;
+  tratativaResponsavelId: string | null;
+  tratativaResponsavel: { id: string; nome: string } | null;
+  tratativaPrazo: string | null;
+  tratativaObservacao: string | null;
   createdAt: string;
   updatedAt: string;
 }

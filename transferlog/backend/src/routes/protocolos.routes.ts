@@ -3,17 +3,18 @@ import multer from "multer";
 import path from "node:path";
 import fs from "node:fs/promises";
 import { z } from "zod";
-import { Perfil, StatusProtocolo, TipoProtocolo } from "@prisma/client";
+import { Perfil, StatusProtocolo, StatusTratativa, TipoDivergencia, TipoProtocolo } from "@prisma/client";
 import { prisma } from "../prisma";
 import { authenticate, requirePerfil } from "../middlewares/auth";
 import {
+  atualizarTratativaProtocolo,
   cancelarItem,
   cancelarProtocolo,
   criarProtocolo,
+  liberarTodosItens,
   listarProtocolosAbertosPedido,
   montarPreviaImportacaoExcel,
   obterBacklogProtocolos,
-  registrarRecebimentoManual,
 } from "../services/protocoloService";
 
 export const protocolosRouter = Router();
@@ -212,6 +213,7 @@ protocolosRouter.get("/:id", async (req, res) => {
       itens: { include: { recebimentos: { include: { usuario: { select: { id: true, nome: true } } } } } },
       historico: { include: { usuario: { select: { id: true, nome: true } } }, orderBy: { dataHora: "asc" } },
       transferenciasConciliadas: { select: { id: true, numeroNF: true, serie: true, status: true } },
+      tratativaResponsavel: { select: { id: true, nome: true } },
     },
   });
   if (!protocolo) {
@@ -227,33 +229,56 @@ protocolosRouter.get("/:id", async (req, res) => {
   res.json(protocolo);
 });
 
-const recebimentoSchema = z.object({
-  quantidade: z.number().int().positive(),
-  estorno: z.boolean().optional(),
-  justificativa: z.string().trim().min(1).optional(),
+const liberarSchema = z.object({
+  divergencias: z.array(
+    z.object({
+      protocoloItemId: z.string().min(1),
+      divergenciaTipo: z.nativeEnum(TipoDivergencia),
+      divergenciaQtd: z.number().int().positive(),
+      divergenciaObs: z.string().trim().optional(),
+    }),
+  ),
 });
 
-/** Confirmação manual de recebimento por item (modalidade Ajuste gerencial). */
+/**
+ * Libera de uma vez todos os itens pendentes do protocolo (modalidade Ajuste
+ * gerencial) — parte do princípio de que tudo chegou certo, só é preciso
+ * informar o que teve divergência.
+ */
 protocolosRouter.post(
-  "/itens/:itemId/recebimento",
+  "/:id/liberar",
   requirePerfil(Perfil.CONFERENTE, Perfil.OPERADOR, Perfil.SUPERVISOR),
   async (req, res) => {
-    const parsed = recebimentoSchema.safeParse(req.body);
+    const parsed = liberarSchema.safeParse(req.body);
     if (!parsed.success) {
       return res.status(400).json({ error: parsed.error.flatten() });
     }
     try {
-      const resultado = await registrarRecebimentoManual({
-        protocoloItemId: req.params.itemId,
-        usuarioId: req.auth!.sub,
-        quantidade: parsed.data.quantidade,
-        estorno: parsed.data.estorno,
-        justificativa: parsed.data.justificativa,
-      });
-      res.json(resultado);
+      const protocolo = await liberarTodosItens(req.params.id, req.auth!.sub, parsed.data.divergencias);
+      res.json(protocolo);
     } catch (err) {
       res.status(422).json({ error: (err as Error).message });
     }
+  },
+);
+
+const tratativaSchema = z.object({
+  status: z.nativeEnum(StatusTratativa),
+  prazo: z.coerce.date().optional(),
+  observacao: z.string().trim().optional(),
+});
+
+/** Fecha o loop de uma divergência do protocolo: quem atualiza a tratativa assume como responsável. */
+protocolosRouter.patch(
+  "/:id/tratativa",
+  requirePerfil(Perfil.SUPERVISOR, Perfil.ADMINISTRADOR, Perfil.AUDITORIA),
+  async (req, res) => {
+    const parsed = tratativaSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.flatten() });
+    }
+    const atualizado = await atualizarTratativaProtocolo(req.params.id, req.auth!.sub, parsed.data);
+    res.json(atualizado);
   },
 );
 

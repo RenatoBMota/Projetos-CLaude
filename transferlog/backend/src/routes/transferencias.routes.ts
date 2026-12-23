@@ -23,6 +23,7 @@ import {
 import { calcularOtif, identificarEtapaAtraso } from "../services/otifService";
 import { obterDanfe } from "../services/danfeService";
 import { calcularMediasEtapasGlobais, obterTransferenciasEmAtencao } from "../services/dashboardService";
+import { listarProtocolosComTratativaAberta } from "../services/protocoloService";
 
 export const transferenciasRouter = Router();
 transferenciasRouter.use(authenticate);
@@ -270,8 +271,12 @@ transferenciasRouter.get("/relatorio", async (req, res) => {
 transferenciasRouter.get("/atencao", async (req, res) => {
   const auth = req.auth!;
   const isAdmin = auth.perfil === Perfil.ADMINISTRADOR;
-  const dados = await obterTransferenciasEmAtencao(isAdmin ? null : auth.unidadeIds);
-  res.json(dados);
+  const escopo = isAdmin ? null : auth.unidadeIds;
+  const [dados, divergenciasProtocolo] = await Promise.all([
+    obterTransferenciasEmAtencao(escopo),
+    listarProtocolosComTratativaAberta(escopo),
+  ]);
+  res.json({ ...dados, divergenciasProtocolo });
 });
 
 async function carregarTransferenciaAutorizada(req: any, res: any) {

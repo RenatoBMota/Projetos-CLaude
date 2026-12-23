@@ -37,6 +37,7 @@ interface DivergenciaRecorrente {
 
 interface AgingTratativa {
   id: string;
+  origemTipo: "Transferência" | "Ajuste gerencial";
   numeroNF: string;
   numeroPedido: string;
   origem: string;
@@ -320,16 +321,17 @@ export function RelatoriosGerenciais() {
         </p>
         <table className="tabela-relatorio">
           <thead>
-            <tr><th>NF</th><th>Pedido</th><th>Origem → Destino</th><th>Status</th><th>Responsável</th><th className="num">Prazo</th><th className="num">Dias em aberto</th></tr>
+            <tr><th>Tipo</th><th>NF</th><th>Pedido</th><th>Origem → Destino</th><th>Status</th><th>Responsável</th><th className="num">Prazo</th><th className="num">Dias em aberto</th></tr>
           </thead>
           <tbody>
             {!aging ? (
-              <tr><td colSpan={7}>Carregando...</td></tr>
+              <tr><td colSpan={8}>Carregando...</td></tr>
             ) : aging.length === 0 ? (
-              <TabelaVazia colSpan={7} />
+              <TabelaVazia colSpan={8} />
             ) : (
               aging.map((t) => (
                 <tr key={t.id}>
+                  <td><span className={`badge ${t.origemTipo === "Ajuste gerencial" ? "neutral" : "ok"}`}>{t.origemTipo}</span></td>
                   <td>{t.numeroNF}</td>
                   <td>{t.numeroPedido}</td>
                   <td>{t.origem} → {t.destino}</td>

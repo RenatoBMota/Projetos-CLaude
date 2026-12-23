@@ -9,6 +9,7 @@ interface DadosAtencao {
   atrasadas: unknown[];
   emRisco: unknown[];
   paradas: unknown[];
+  divergenciasProtocolo: unknown[];
 }
 
 export function Layout({ children }: { children: ReactNode }) {
@@ -21,7 +22,7 @@ export function Layout({ children }: { children: ReactNode }) {
   useEffect(() => {
     api
       .get<DadosAtencao>("/transferencias/atencao")
-      .then((dados) => setAlertaCount(dados.atrasadas.length + dados.emRisco.length))
+      .then((dados) => setAlertaCount(dados.atrasadas.length + dados.emRisco.length + dados.divergenciasProtocolo.length))
       .catch(() => {});
   }, []);
 

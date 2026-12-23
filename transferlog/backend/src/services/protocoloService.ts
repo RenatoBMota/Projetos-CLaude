@@ -3,6 +3,8 @@ import {
   Prisma,
   StatusProtocolo,
   StatusProtocoloItem,
+  StatusTratativa,
+  TipoDivergencia,
   TipoEventoProtocolo,
   TipoProtocolo,
 } from "@prisma/client";
@@ -340,7 +342,10 @@ function calcularStatusProtocolo(itens: { status: StatusProtocoloItem }[]): Stat
   if (todosAtendidos) return StatusProtocolo.CONCLUIDO;
 
   const algumAtendimento = ativos.some(
-    (i) => i.status === StatusProtocoloItem.ATENDIDO || i.status === StatusProtocoloItem.PARCIAL,
+    (i) =>
+      i.status === StatusProtocoloItem.ATENDIDO ||
+      i.status === StatusProtocoloItem.PARCIAL ||
+      i.status === StatusProtocoloItem.DIVERGENTE,
   );
   return algumAtendimento ? StatusProtocolo.PARCIALMENTE_ATENDIDO : StatusProtocolo.PENDENTE;
 }
@@ -473,96 +478,150 @@ export async function conciliarProtocoloComNfe(
   };
 }
 
-export interface RegistrarRecebimentoInput {
+export interface DivergenciaItemInput {
   protocoloItemId: string;
-  usuarioId: string;
-  quantidade: number;
-  estorno?: boolean;
-  justificativa?: string;
+  divergenciaTipo: TipoDivergencia;
+  divergenciaQtd: number;
+  divergenciaObs?: string;
 }
 
+const TIPOS_DIVERGENCIA_DESCONTAM: TipoDivergencia[] = [TipoDivergencia.FALTOU, TipoDivergencia.PRODUTO_ERRADO];
+
 /**
- * Confirmação manual de recebimento (modalidade Ajuste gerencial). Um estorno
- * sempre exige justificativa; uma confirmação que ultrapassaria o solicitado
- * (excedente) também exige, já que altera o saldo de forma incomum.
+ * Libera de uma vez todos os itens ainda pendentes do protocolo (modalidade
+ * Ajuste gerencial) partindo do princípio de que tudo chegou certo — só é
+ * preciso informar o que teve divergência (faltou/sobrou/quebrado/produto
+ * errado), bem mais rápido do que confirmar quantidade recebida item a item.
+ * Um item com divergência fica com status DIVERGENTE e some a Qtd solicitada
+ * à respectiva divergência; os demais são marcados como Atendido integralmente.
  */
-export async function registrarRecebimentoManual(input: RegistrarRecebimentoInput) {
-  if (input.quantidade <= 0) {
-    throw new Error("A quantidade precisa ser maior que zero");
-  }
-  if (input.estorno && !input.justificativa?.trim()) {
-    throw new Error("Estorno exige justificativa");
-  }
-
+export async function liberarTodosItens(
+  protocoloId: string,
+  usuarioId: string,
+  divergencias: DivergenciaItemInput[],
+) {
   return prisma.$transaction(async (tx) => {
-    const item = await tx.protocoloItem.findUniqueOrThrow({
-      where: { id: input.protocoloItemId },
-      include: { protocolo: { include: { itens: true } } },
+    const protocolo = await tx.protocolo.findUniqueOrThrow({
+      where: { id: protocoloId },
+      include: { itens: true },
     });
 
-    if (item.status === StatusProtocoloItem.CANCELADO) {
-      throw new Error("Item cancelado não pode receber confirmações");
-    }
-    if (item.protocolo.status === StatusProtocolo.CANCELADO) {
-      throw new Error("Protocolo cancelado não pode receber confirmações");
+    if (protocolo.status === StatusProtocolo.CANCELADO || protocolo.status === StatusProtocolo.CONCLUIDO) {
+      throw new Error(`Protocolo ${protocolo.numero} não está em aberto`);
     }
 
-    const delta = input.estorno ? -input.quantidade : input.quantidade;
-    const novaQuantidadeAtendida = item.quantidadeAtendida + delta;
-    if (novaQuantidadeAtendida < 0) {
-      throw new Error("Estorno maior que a quantidade já confirmada para este item");
+    const divergenciaPorItem = new Map(divergencias.map((d) => [d.protocoloItemId, d]));
+    const itensProcessar = protocolo.itens.filter(
+      (i) =>
+        i.status !== StatusProtocoloItem.CANCELADO &&
+        i.status !== StatusProtocoloItem.ATENDIDO &&
+        i.status !== StatusProtocoloItem.DIVERGENTE,
+    );
+    if (itensProcessar.length === 0) {
+      throw new Error("Não há itens pendentes para liberar neste protocolo");
     }
 
-    const excedente = novaQuantidadeAtendida > item.quantidadeSolicitada;
-    if (excedente && !input.justificativa?.trim()) {
-      throw new Error(
-        `Quantidade recebida (${novaQuantidadeAtendida}) é maior que a solicitada (${item.quantidadeSolicitada}) — informe uma justificativa para registrar o excedente`,
-      );
+    const itensAtuais = [...protocolo.itens];
+
+    for (const item of itensProcessar) {
+      const divergencia = divergenciaPorItem.get(item.id);
+      let quantidadeRecebida: number;
+
+      if (divergencia) {
+        if (divergencia.divergenciaQtd <= 0) {
+          throw new Error("A quantidade divergente precisa ser maior que zero");
+        }
+        if (TIPOS_DIVERGENCIA_DESCONTAM.includes(divergencia.divergenciaTipo)) {
+          quantidadeRecebida = Math.max(item.quantidadeSolicitada - divergencia.divergenciaQtd, 0);
+        } else if (divergencia.divergenciaTipo === TipoDivergencia.SOBROU) {
+          quantidadeRecebida = item.quantidadeSolicitada + divergencia.divergenciaQtd;
+        } else {
+          // QUEBRADO: a quantidade solicitada chegou fisicamente, só que parte dela avariada.
+          quantidadeRecebida = item.quantidadeSolicitada;
+        }
+      } else {
+        quantidadeRecebida = item.quantidadeSolicitada;
+      }
+
+      const itemAtualizado = await tx.protocoloItem.update({
+        where: { id: item.id },
+        data: {
+          quantidadeAtendida: quantidadeRecebida,
+          quantidadePendente: Math.max(item.quantidadeSolicitada - quantidadeRecebida, 0),
+          status: divergencia ? StatusProtocoloItem.DIVERGENTE : StatusProtocoloItem.ATENDIDO,
+          divergenciaTipo: divergencia?.divergenciaTipo ?? null,
+          divergenciaQtd: divergencia?.divergenciaQtd ?? null,
+          divergenciaObs: divergencia?.divergenciaObs ?? null,
+        },
+      });
+      itensAtuais[itensAtuais.findIndex((i) => i.id === item.id)] = itemAtualizado;
+
+      await tx.protocoloRecebimento.create({
+        data: {
+          protocoloItemId: item.id,
+          quantidadeRecebida,
+          justificativa: divergencia
+            ? `Divergência (${divergencia.divergenciaTipo}): ${divergencia.divergenciaObs ?? "sem observação"}`
+            : undefined,
+          usuarioId,
+        },
+      });
+
+      await tx.protocoloHistorico.create({
+        data: {
+          protocoloId,
+          protocoloItemId: item.id,
+          tipo: TipoEventoProtocolo.CONFIRMACAO_RECEBIMENTO,
+          usuarioId,
+          observacao: divergencia
+            ? `Liberado com divergência (${divergencia.divergenciaTipo}): ${divergencia.divergenciaQtd} unidade(s)${
+                divergencia.divergenciaObs ? ` — ${divergencia.divergenciaObs}` : ""
+              }.`
+            : `Liberado integralmente: ${item.quantidadeSolicitada} unidade(s).`,
+        },
+      });
     }
 
-    const novoStatusItem = calcularStatusItem(item.quantidadeSolicitada, novaQuantidadeAtendida);
-
-    const itemAtualizado = await tx.protocoloItem.update({
-      where: { id: item.id },
-      data: {
-        quantidadeAtendida: novaQuantidadeAtendida,
-        quantidadePendente: Math.max(item.quantidadeSolicitada - novaQuantidadeAtendida, 0),
-        status: novoStatusItem,
-      },
-    });
-
-    await tx.protocoloRecebimento.create({
-      data: {
-        protocoloItemId: item.id,
-        quantidadeRecebida: input.quantidade,
-        estorno: input.estorno ?? false,
-        justificativa: input.justificativa,
-        usuarioId: input.usuarioId,
-      },
-    });
-
-    await tx.protocoloHistorico.create({
-      data: {
-        protocoloId: item.protocoloId,
-        protocoloItemId: item.id,
-        tipo: input.estorno ? TipoEventoProtocolo.ESTORNO : TipoEventoProtocolo.CONFIRMACAO_RECEBIMENTO,
-        usuarioId: input.usuarioId,
-        observacao:
-          input.justificativa ??
-          `${input.estorno ? "Estorno" : "Recebimento confirmado"}: ${input.quantidade} unidade(s) — saldo pendente ${itemAtualizado.quantidadePendente}.`,
-      },
-    });
-
-    const itensAtuais = item.protocolo.itens.map((i) => (i.id === item.id ? itemAtualizado : i));
     const novoStatusProtocolo = calcularStatusProtocolo(itensAtuais);
-
-    const protocolo = await tx.protocolo.update({
-      where: { id: item.protocoloId },
+    const protocoloAtualizado = await tx.protocolo.update({
+      where: { id: protocoloId },
       data: { status: novoStatusProtocolo },
       include: { itens: true, origem: true, destino: true },
     });
 
-    return { item: itemAtualizado, protocolo };
+    return protocoloAtualizado;
+  });
+}
+
+/** Fecha o loop de uma divergência do protocolo — mesmo fluxo usado na tratativa da Transferencia. */
+export async function atualizarTratativaProtocolo(
+  protocoloId: string,
+  usuarioId: string,
+  dados: { status: StatusTratativa; prazo?: Date; observacao?: string },
+) {
+  return prisma.protocolo.update({
+    where: { id: protocoloId },
+    data: {
+      tratativaStatus: dados.status,
+      tratativaResponsavelId: usuarioId,
+      tratativaPrazo: dados.prazo,
+      tratativaObservacao: dados.observacao,
+    },
+    include: { tratativaResponsavel: { select: { id: true, nome: true } } },
+  });
+}
+
+/** Protocolos (Ajuste gerencial) com tratativa de divergência ainda em aberto — usado na tela de Atenção. */
+export async function listarProtocolosComTratativaAberta(escopoUnidadeIds: string[] | null) {
+  return prisma.protocolo.findMany({
+    where: {
+      tratativaStatus: { in: [StatusTratativa.ABERTA, StatusTratativa.EM_ANDAMENTO] },
+      ...(escopoUnidadeIds
+        ? { OR: [{ origemId: { in: escopoUnidadeIds } }, { destinoId: { in: escopoUnidadeIds } }] }
+        : {}),
+    },
+    include: { origem: true, destino: true, tratativaResponsavel: { select: { id: true, nome: true } } },
+    orderBy: { updatedAt: "asc" },
   });
 }
 
