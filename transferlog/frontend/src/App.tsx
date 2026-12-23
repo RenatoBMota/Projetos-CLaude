@@ -3,7 +3,6 @@ import { AuthProvider, useAuth } from "./context/AuthContext";
 import { Layout } from "./components/Layout";
 import { Login } from "./pages/Login";
 import { DashboardOperacional } from "./pages/DashboardOperacional";
-import { DashboardGerencial } from "./pages/DashboardGerencial";
 import { UploadNota } from "./pages/UploadNota";
 import { FilaTransferencias } from "./pages/FilaTransferencias";
 import { TransferenciaDetalhe } from "./pages/TransferenciaDetalhe";
@@ -40,7 +39,6 @@ function Rotas() {
         <Route path="/protocolos/importar" element={<ImportacaoProtocolo />} />
         <Route path="/protocolos/:id" element={<ProtocoloDetalhe />} />
         <Route path="/relatorio" element={<Relatorio />} />
-        <Route path="/dashboard-gerencial" element={<DashboardGerencial />} />
         <Route path="/relatorios-gerenciais" element={<RelatoriosGerenciais />} />
         <Route path="/cadastros" element={<Cadastros />} />
         <Route path="*" element={<Navigate to="/" replace />} />

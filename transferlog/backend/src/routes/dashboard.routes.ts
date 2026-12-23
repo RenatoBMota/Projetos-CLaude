@@ -18,7 +18,7 @@ dashboardRouter.get("/operacional", async (req, res) => {
 
 dashboardRouter.get(
   "/operacional-por-filial",
-  requirePerfil(Perfil.ADMINISTRADOR, Perfil.SUPERVISOR),
+  requirePerfil(Perfil.ADMINISTRADOR, Perfil.SUPERVISOR, Perfil.AUDITORIA),
   async (req, res) => {
     const auth = req.auth!;
     const unidadeIds = auth.perfil === Perfil.ADMINISTRADOR ? undefined : auth.unidadeIds;

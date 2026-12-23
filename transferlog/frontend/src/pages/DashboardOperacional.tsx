@@ -2,20 +2,54 @@ import { useEffect, useState } from "react";
 import { api } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { nomeUnidade, type DashboardOperacional as DashboardOperacionalData, type Unidade } from "../api/types";
+import { formatarDuracao, formatarMoeda } from "../utils/formatar";
 import { KpiTile } from "../components/KpiTile";
 import { Meter } from "../components/charts/Meter";
 import { BarraHorizontal, type ItemBarra } from "../components/charts/BarraHorizontal";
+import { BarraSegmentada } from "../components/charts/BarraSegmentada";
+import { TrendChart } from "../components/charts/TrendChart";
+import { SectionHeader } from "../components/SectionHeader";
 import {
   IconAlertTriangle,
   IconBox,
   IconClipboardCheck,
   IconClock,
+  IconDollar,
+  IconLayers,
   IconTarget,
+  IconTrendUp,
   IconTruck,
 } from "../components/icons";
 
 interface FilialDashboard extends DashboardOperacionalData {
   unidade: Unidade;
+}
+
+interface DashboardGerencialData {
+  totalTransferenciasPeriodo: number;
+  transferenciasEmAberto: number;
+  atrasadasPorOrigem: Array<{ nome: string; quantidade: number }>;
+  atrasadasPorDestino: Array<{ nome: string; quantidade: number }>;
+  tempoMedioFaturamentoCarregamentoHoras: number | null;
+  tempoMedioTransitoHoras: number | null;
+  tempoMedioSeparacaoHoras: number | null;
+  tempoMedioConferenciaHoras: number | null;
+  tempoMedioPedidoFinalizacaoHoras: number | null;
+  otifGeralPercentual: number | null;
+  otifPorFilial: Array<{ nome: string; percentual: number; total: number }>;
+  otifPorRota: Array<{ nome: string; percentual: number; total: number }>;
+  onTimePorFilial: Array<{ nome: string; percentual: number; total: number }>;
+  inFullPorFilial: Array<{ nome: string; percentual: number; total: number }>;
+  atrasosPorEtapa: Array<{ nome: string; quantidade: number }>;
+  rankingDivergenciasPorFilial: Array<{ nome: string; quantidade: number }>;
+  rankingProdutosMaisDivergentes: Array<{ produto: string; quantidade: number }>;
+  rankingTransportadoras: Array<{ transportadora: string; quantidade: number }>;
+  valorFinanceiroTransferenciasPendentes: number;
+  valorFreteTotal: number;
+  heatmapRotasCriticas: Array<{ rota: string; quantidadeAtrasos: number }>;
+  valorPorRota: Array<{ rota: string; valor: number }>;
+  serieDiaria: Array<{ data: string; quantidade: number }>;
+  abertasPorStatus: Array<{ status: string; label: string; quantidade: number }>;
 }
 
 function otifTexto(otif: number | null): string {
@@ -29,16 +63,62 @@ function tomOtif(otif: number | null): "ok" | "warn" | "danger" {
   return "danger";
 }
 
+function paraInputDate(d: Date): string {
+  const ano = d.getFullYear();
+  const mes = String(d.getMonth() + 1).padStart(2, "0");
+  const dia = String(d.getDate()).padStart(2, "0");
+  return `${ano}-${mes}-${dia}`;
+}
+
+function primeiroDiaMesAtual(): string {
+  const hoje = new Date();
+  return paraInputDate(new Date(hoje.getFullYear(), hoje.getMonth(), 1));
+}
+
+function ultimoDiaMesAtual(): string {
+  const hoje = new Date();
+  return paraInputDate(new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0));
+}
+
+function RankingCard({ titulo, itens, tomPadrao, vazio }: { titulo: string; itens: ItemBarra[]; tomPadrao?: "accent" | "danger"; vazio?: string }) {
+  return (
+    <div className="card">
+      <div className="card-header">
+        <h2>{titulo}</h2>
+      </div>
+      <BarraHorizontal itens={itens} tomPadrao={tomPadrao} vazio={vazio} />
+    </div>
+  );
+}
+
+function HeroOtif({ otif, label }: { otif: number | null; label: string }) {
+  const tom = tomOtif(otif);
+  return (
+    <div className="card hero-stat">
+      <div className={`hero-stat__value hero-stat__value--${tom}`}>{otifTexto(otif)}</div>
+      <div className="hero-stat__meta">
+        <div className="hero-stat__label">{label}</div>
+        <Meter percentual={otif} />
+      </div>
+    </div>
+  );
+}
+
 export function DashboardOperacional() {
   const { usuario } = useAuth();
-  const verPorFilial = usuario?.perfil === "ADMINISTRADOR" || usuario?.perfil === "SUPERVISOR";
+  const verGerencial =
+    usuario?.perfil === "ADMINISTRADOR" || usuario?.perfil === "SUPERVISOR" || usuario?.perfil === "AUDITORIA";
+
+  const [dataInicio, setDataInicio] = useState(primeiroDiaMesAtual);
+  const [dataFim, setDataFim] = useState(ultimoDiaMesAtual);
 
   const [dados, setDados] = useState<DashboardOperacionalData | null>(null);
   const [porFilial, setPorFilial] = useState<FilialDashboard[] | null>(null);
+  const [gerencial, setGerencial] = useState<DashboardGerencialData | null>(null);
   const [erro, setErro] = useState<string | null>(null);
 
   useEffect(() => {
-    if (verPorFilial) {
+    if (verGerencial) {
       api
         .get<FilialDashboard[]>("/dashboard/operacional-por-filial")
         .then(setPorFilial)
@@ -49,62 +129,186 @@ export function DashboardOperacional() {
         .then(setDados)
         .catch((err) => setErro(err.message));
     }
-  }, [verPorFilial]);
+  }, [verGerencial]);
+
+  useEffect(() => {
+    if (!verGerencial) return;
+    const params = new URLSearchParams();
+    if (dataInicio) params.set("dataInicio", dataInicio);
+    if (dataFim) params.set("dataFim", dataFim);
+    api
+      .get<DashboardGerencialData>(`/dashboard/gerencial?${params.toString()}`)
+      .then(setGerencial)
+      .catch((err) => setErro(err.message));
+  }, [verGerencial, dataInicio, dataFim]);
 
   if (erro) return <div className="error-box">{erro}</div>;
 
-  if (verPorFilial) {
-    if (!porFilial) return <p>Carregando...</p>;
+  if (verGerencial) {
+    if (!porFilial || !gerencial) return <p>Carregando...</p>;
 
-    const barrasOtif: ItemBarra[] = porFilial.map((f) => ({
+    const barrasOtifFilial: ItemBarra[] = porFilial.map((f) => ({
       label: nomeUnidade(f.unidade),
       valor: f.otifPercentual ?? 0,
       valorExibido: otifTexto(f.otifPercentual),
       tom: tomOtif(f.otifPercentual),
     }));
 
+    const totais = porFilial.reduce(
+      (acc, f) => ({
+        aguardandoSeparacao: acc.aguardandoSeparacao + f.aguardandoSeparacao,
+        carregadas: acc.carregadas + f.carregadas,
+        emTransito: acc.emTransito + f.emTransito,
+        aguardandoConferencia: acc.aguardandoConferencia + f.aguardandoConferencia,
+        comDivergencia: acc.comDivergencia + f.comDivergencia,
+      }),
+      { aguardandoSeparacao: 0, carregadas: 0, emTransito: 0, aguardandoConferencia: 0, comDivergencia: 0 },
+    );
+
+    const itensTempos: ItemBarra[] = [
+      { chave: "separacao", label: "Separação", valor: gerencial.tempoMedioSeparacaoHoras },
+      { chave: "faturamento", label: "Faturamento → carregamento", valor: gerencial.tempoMedioFaturamentoCarregamentoHoras },
+      { chave: "transito", label: "Em trânsito", valor: gerencial.tempoMedioTransitoHoras },
+      { chave: "conferencia", label: "Conferência", valor: gerencial.tempoMedioConferenciaHoras },
+      { chave: "total", label: "Pedido → finalização", valor: gerencial.tempoMedioPedidoFinalizacaoHoras },
+    ]
+      .filter((i): i is { chave: string; label: string; valor: number } => i.valor !== null)
+      .map((i) => ({ label: i.label, valor: i.valor, valorExibido: formatarDuracao(i.valor) }));
+
     return (
       <div>
-        <h1>Painel por filial</h1>
+        <div className="dashboard-toolbar">
+          <h1>Painel gerencial</h1>
+          <div className="dashboard-toolbar__filtros">
+            <div className="field-inline">
+              <label htmlFor="dataInicio">De</label>
+              <input id="dataInicio" type="date" value={dataInicio} onChange={(e) => setDataInicio(e.target.value)} />
+            </div>
+            <div className="field-inline">
+              <label htmlFor="dataFim">Até</label>
+              <input id="dataFim" type="date" value={dataFim} onChange={(e) => setDataFim(e.target.value)} />
+            </div>
+          </div>
+        </div>
 
+        <HeroOtif otif={gerencial.otifGeralPercentual} label="OTIF geral do período — meta 90%" />
+
+        <SectionHeader icone={<IconBox />} titulo="Operação agora" subtitulo="Situação ao vivo, independente do período selecionado" />
+        <div className="kpi-row">
+          <KpiTile icone={<IconClock />} tom="accent" valor={totais.aguardandoSeparacao} label="Aguardando separação" />
+          <KpiTile icone={<IconBox />} tom="accent" valor={totais.carregadas} label="Carregadas" />
+          <KpiTile icone={<IconTruck />} tom="accent" valor={totais.emTransito} label="Em trânsito" />
+          <KpiTile icone={<IconClipboardCheck />} tom="accent" valor={totais.aguardandoConferencia} label="Aguardando conferência" />
+          <KpiTile
+            icone={<IconAlertTriangle />}
+            tom={totais.comDivergencia > 0 ? "danger" : "ok"}
+            valor={totais.comDivergencia}
+            label="Com divergência"
+          />
+        </div>
         <div className="card">
           <div className="card-header">
-            <h2>OTIF por filial</h2>
+            <h2>OTIF por filial (operação atual)</h2>
           </div>
-          <BarraHorizontal itens={barrasOtif} vazio="Nenhuma unidade cadastrada ainda." />
+          <BarraHorizontal itens={barrasOtifFilial} vazio="Nenhuma unidade cadastrada ainda." />
+        </div>
+
+        <div className="kpi-row">
+          <KpiTile icone={<IconLayers />} tom="accent" valor={gerencial.transferenciasEmAberto} label="Em aberto" />
+          <KpiTile icone={<IconTruck />} tom="accent" valor={gerencial.totalTransferenciasPeriodo} label="Total no período" />
+          <KpiTile icone={<IconDollar />} tom="accent" valor={formatarMoeda(gerencial.valorFinanceiroTransferenciasPendentes)} label="Valor pendente" />
+          <KpiTile icone={<IconDollar />} tom="accent" valor={formatarMoeda(gerencial.valorFreteTotal)} label="Custo de frete no período" />
         </div>
 
         <div className="card">
-          {porFilial.length === 0 ? (
-            <p style={{ color: "var(--text-muted)" }}>Nenhuma unidade cadastrada ainda.</p>
-          ) : (
-            <table>
-              <thead>
-                <tr>
-                  <th>Filial</th>
-                  <th>Aguardando separação</th>
-                  <th>Carregadas</th>
-                  <th>Em trânsito</th>
-                  <th>Aguardando conferência</th>
-                  <th>Com divergência</th>
-                  <th>OTIF</th>
-                </tr>
-              </thead>
-              <tbody>
-                {porFilial.map((f) => (
-                  <tr key={f.unidade.id}>
-                    <td>{nomeUnidade(f.unidade)}</td>
-                    <td>{f.aguardandoSeparacao}</td>
-                    <td>{f.carregadas}</td>
-                    <td>{f.emTransito}</td>
-                    <td>{f.aguardandoConferencia}</td>
-                    <td>{f.comDivergencia}</td>
-                    <td>{otifTexto(f.otifPercentual)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
+          <div className="card-header">
+            <h2>Transferências em aberto por etapa</h2>
+          </div>
+          <BarraSegmentada
+            itens={gerencial.abertasPorStatus.map((s) => ({ label: s.label, valor: s.quantidade }))}
+            vazio="Nenhuma transferência em aberto."
+          />
+        </div>
+
+        <SectionHeader icone={<IconTrendUp />} titulo="Tendência" subtitulo="Volume de transferências criadas dia a dia no período" />
+        <div className="card">
+          <TrendChart
+            pontos={gerencial.serieDiaria.map((p) => ({ data: p.data, valor: p.quantidade }))}
+            formatarValor={(v) => `${v} transferência${v === 1 ? "" : "s"}`}
+          />
+        </div>
+
+        {itensTempos.length > 0 && (
+          <>
+            <SectionHeader icone={<IconClock />} titulo="Tempos de ciclo" subtitulo="Duração média de cada etapa da operação" />
+            <div className="card">
+              <BarraHorizontal itens={itensTempos} tomPadrao="accent" />
+            </div>
+          </>
+        )}
+
+        <SectionHeader icone={<IconTarget />} titulo="Cumprimento de prazo" subtitulo="OTIF: pedido entregue completo (In Full) e no prazo (On Time)" />
+        <div className="section-grid">
+          <RankingCard
+            titulo="OTIF por filial"
+            itens={gerencial.otifPorFilial.map((f) => ({
+              label: f.nome,
+              valor: f.percentual,
+              valorExibido: `${f.percentual.toFixed(0)}% (${f.total})`,
+              tom: tomOtif(f.percentual),
+            }))}
+          />
+          <RankingCard
+            titulo="OTIF por rota"
+            itens={gerencial.otifPorRota.map((f) => ({
+              label: f.nome,
+              valor: f.percentual,
+              valorExibido: `${f.percentual.toFixed(0)}% (${f.total})`,
+              tom: tomOtif(f.percentual),
+            }))}
+          />
+          <RankingCard
+            titulo="On Time por filial (transporte)"
+            itens={gerencial.onTimePorFilial.map((f) => ({
+              label: f.nome,
+              valor: f.percentual,
+              valorExibido: `${f.percentual.toFixed(0)}% (${f.total})`,
+              tom: tomOtif(f.percentual),
+            }))}
+          />
+          <RankingCard
+            titulo="In Full por filial (separação)"
+            itens={gerencial.inFullPorFilial.map((f) => ({
+              label: f.nome,
+              valor: f.percentual,
+              valorExibido: `${f.percentual.toFixed(0)}% (${f.total})`,
+              tom: tomOtif(f.percentual),
+            }))}
+          />
+        </div>
+
+        <SectionHeader icone={<IconAlertTriangle />} titulo="Atrasos" subtitulo="Onde o prazo está estourando, e por quê" />
+        <div className="section-grid">
+          <RankingCard titulo="Atrasadas por origem" tomPadrao="danger" itens={gerencial.atrasadasPorOrigem.map((f) => ({ label: f.nome, valor: f.quantidade }))} />
+          <RankingCard titulo="Atrasadas por destino" tomPadrao="danger" itens={gerencial.atrasadasPorDestino.map((f) => ({ label: f.nome, valor: f.quantidade }))} />
+          <RankingCard titulo="Rotas críticas (mais atrasos)" tomPadrao="danger" itens={gerencial.heatmapRotasCriticas.map((f) => ({ label: f.rota, valor: f.quantidadeAtrasos }))} />
+          <RankingCard titulo="Atrasos por etapa (causa raiz)" tomPadrao="danger" itens={gerencial.atrasosPorEtapa.map((f) => ({ label: f.nome, valor: f.quantidade }))} />
+        </div>
+
+        <SectionHeader icone={<IconClipboardCheck />} titulo="Qualidade e divergências" subtitulo="Indício de problema de processo, não acaso" />
+        <div className="section-grid">
+          <RankingCard titulo="Filiais com mais divergências" tomPadrao="danger" itens={gerencial.rankingDivergenciasPorFilial.map((f) => ({ label: f.nome, valor: f.quantidade }))} />
+          <RankingCard titulo="Produtos mais divergentes" tomPadrao="danger" itens={gerencial.rankingProdutosMaisDivergentes.map((f) => ({ label: f.produto, valor: f.quantidade }))} />
+        </div>
+
+        <SectionHeader icone={<IconTruck />} titulo="Transporte e custo" />
+        <div className="section-grid">
+          <RankingCard titulo="Transportadoras mais usadas" tomPadrao="accent" itens={gerencial.rankingTransportadoras.map((f) => ({ label: f.transportadora, valor: f.quantidade }))} />
+          <RankingCard
+            titulo="Valor por rota"
+            tomPadrao="accent"
+            itens={gerencial.valorPorRota.map((f) => ({ label: f.rota, valor: f.valor, valorExibido: formatarMoeda(f.valor) }))}
+          />
         </div>
       </div>
     );
@@ -115,6 +319,7 @@ export function DashboardOperacional() {
   return (
     <div>
       <h1>Painel da unidade</h1>
+      <HeroOtif otif={dados.otifPercentual} label="OTIF da unidade" />
       <div className="kpi-row">
         <KpiTile icone={<IconClock />} tom="accent" valor={dados.aguardandoSeparacao} label="Aguardando separação" />
         <KpiTile icone={<IconBox />} tom="accent" valor={dados.carregadas} label="Carregadas" />
@@ -126,9 +331,6 @@ export function DashboardOperacional() {
           valor={dados.comDivergencia}
           label="Com divergência"
         />
-        <KpiTile icone={<IconTarget />} tom={tomOtif(dados.otifPercentual)} valor={otifTexto(dados.otifPercentual)} label="OTIF">
-          <Meter percentual={dados.otifPercentual} />
-        </KpiTile>
       </div>
     </div>
   );

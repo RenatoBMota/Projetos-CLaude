@@ -461,48 +461,6 @@ th {
   font-size: 13px;
 }
 
-/* Three aligned columns (two ranking columns + the route sidebar) instead of
-   CSS-column masonry: align-items:stretch makes all three the same height,
-   and every card inside grows (flex:1) to fill it — so the bottom edge of
-   every column's last card lines up, regardless of how much content each
-   column happens to have. */
-.dashboard-gerencial-columns {
-  display: grid;
-  grid-template-columns: 1fr 1fr 300px;
-  gap: 16px;
-  align-items: start;
-}
-.dashboard-gerencial-column {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-.dashboard-gerencial-column > .card {
-  margin-bottom: 0;
-}
-
-.dashboard-gerencial-sidebar {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.dashboard-gerencial-sidebar h2 {
-  margin: 0 0 4px;
-}
-.dashboard-gerencial-sidebar__titulo-centralizado {
-  text-align: center;
-}
-.dashboard-gerencial-sidebar > .card,
-.dashboard-gerencial-sidebar > .kpi-tile {
-  align-items: center;
-}
-
-@media (max-width: 900px) {
-  .dashboard-gerencial-columns {
-    grid-template-columns: 1fr;
-  }
-}
-
 @media (max-width: 640px) {
   .barra-linha {
     grid-template-columns: 1fr auto;
