@@ -4,7 +4,7 @@ import { useAuth } from "../context/AuthContext";
 import { nomeUnidade, type DashboardOperacional as DashboardOperacionalData, type Unidade } from "../api/types";
 import { formatarDuracao, formatarMoeda } from "../utils/formatar";
 import { KpiTile } from "../components/KpiTile";
-import { Meter } from "../components/charts/Meter";
+import { RadialGauge } from "../components/charts/RadialGauge";
 import { BarraHorizontal, type ItemBarra } from "../components/charts/BarraHorizontal";
 import { BarraSegmentada } from "../components/charts/BarraSegmentada";
 import { TrendChart } from "../components/charts/TrendChart";
@@ -91,14 +91,27 @@ function RankingCard({ titulo, itens, tomPadrao, vazio }: { titulo: string; iten
   );
 }
 
-function HeroOtif({ otif, label }: { otif: number | null; label: string }) {
+const STATUS_OTIF: Record<"ok" | "warn" | "danger", string> = {
+  ok: "Dentro da meta",
+  warn: "Abaixo da meta, mas recuperável",
+  danger: "Fora da meta — atenção",
+};
+
+function HeroOtif({ otif, titulo, subtitulo }: { otif: number | null; titulo: string; subtitulo?: string }) {
   const tom = tomOtif(otif);
   return (
-    <div className="card hero-stat">
-      <div className={`hero-stat__value hero-stat__value--${tom}`}>{otifTexto(otif)}</div>
-      <div className="hero-stat__meta">
-        <div className="hero-stat__label">{label}</div>
-        <Meter percentual={otif} />
+    <div className="card hero-otif">
+      <div className="hero-otif__gauge">
+        <RadialGauge percentual={otif} />
+        <div className="hero-otif__gauge-centro">
+          <div className={`hero-otif__valor hero-otif__valor--${tom}`}>{otifTexto(otif)}</div>
+          <div className="hero-otif__rotulo">OTIF</div>
+        </div>
+      </div>
+      <div className="hero-otif__meta">
+        <div className="hero-otif__titulo">{titulo}</div>
+        {subtitulo && <div className="hero-otif__subtitulo">{subtitulo}</div>}
+        <div className={`hero-otif__status hero-otif__status--${tom}`}>{STATUS_OTIF[tom]}</div>
       </div>
     </div>
   );
@@ -191,7 +204,7 @@ export function DashboardOperacional() {
           </div>
         </div>
 
-        <HeroOtif otif={gerencial.otifGeralPercentual} label="OTIF geral do período — meta 90%" />
+        <HeroOtif otif={gerencial.otifGeralPercentual} titulo="OTIF geral do período" subtitulo="Pedido entregue completo (In Full) e no prazo (On Time) — meta 90%" />
 
         <SectionHeader icone={<IconBox />} titulo="Operação agora" subtitulo="Situação ao vivo, independente do período selecionado" />
         <div className="kpi-row">
@@ -319,7 +332,7 @@ export function DashboardOperacional() {
   return (
     <div>
       <h1>Painel da unidade</h1>
-      <HeroOtif otif={dados.otifPercentual} label="OTIF da unidade" />
+      <HeroOtif otif={dados.otifPercentual} titulo="OTIF da unidade" subtitulo="Meta 90%" />
       <div className="kpi-row">
         <KpiTile icone={<IconClock />} tom="accent" valor={dados.aguardandoSeparacao} label="Aguardando separação" />
         <KpiTile icone={<IconBox />} tom="accent" valor={dados.carregadas} label="Carregadas" />

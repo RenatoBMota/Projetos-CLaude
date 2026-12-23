@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 export interface PontoTendencia {
   data: string;
@@ -12,8 +12,8 @@ interface TrendChartProps {
 }
 
 const VB_W = 640;
-const VB_H = 200;
-const MARGEM = { topo: 14, baixo: 26, esquerda: 38, direita: 10 };
+const VB_H = 240;
+const MARGEM = { topo: 30, baixo: 26, esquerda: 38, direita: 10 };
 const PLOT_X0 = MARGEM.esquerda;
 const PLOT_X1 = VB_W - MARGEM.direita;
 const PLOT_Y0 = MARGEM.topo;
@@ -29,6 +29,7 @@ function dataCurta(iso: string): string {
 export function TrendChart({ pontos, formatarValor = (v) => String(v), vazio = "Sem dados no período" }: TrendChartProps) {
   const svgRef = useRef<SVGSVGElement>(null);
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
+  const gradId = useId();
 
   if (pontos.length === 0) {
     return <p style={{ color: "var(--text-muted)" }}>{vazio}</p>;
@@ -36,7 +37,7 @@ export function TrendChart({ pontos, formatarValor = (v) => String(v), vazio = "
 
   const n = pontos.length;
   const maxValor = Math.max(...pontos.map((p) => p.valor), 1);
-  const domainMax = maxValor * 1.2;
+  const domainMax = maxValor * 1.25;
 
   function x(i: number): number {
     return n === 1 ? (PLOT_X0 + PLOT_X1) / 2 : PLOT_X0 + (i / (n - 1)) * PLOT_W;
@@ -68,6 +69,11 @@ export function TrendChart({ pontos, formatarValor = (v) => String(v), vazio = "
   const hover = hoverIndex !== null ? pontos[hoverIndex] : null;
   const hoverPctLeft = hoverIndex !== null ? (x(hoverIndex) / VB_W) * 100 : 0;
 
+  const ultimo = pontos[n - 1];
+  const ultimoX = x(n - 1);
+  const ultimoY = y(ultimo.valor);
+  const rotuloFinalEsquerda = ultimoX > VB_W - 56;
+
   return (
     <div className="trend-chart">
       <svg
@@ -78,6 +84,13 @@ export function TrendChart({ pontos, formatarValor = (v) => String(v), vazio = "
         onPointerMove={aoMover}
         onPointerLeave={() => setHoverIndex(null)}
       >
+        <defs>
+          <linearGradient id={gradId} x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" className="trend-chart__stop-topo" />
+            <stop offset="100%" className="trend-chart__stop-base" />
+          </linearGradient>
+        </defs>
+
         {ticksY.map((t) => (
           <g key={t.y}>
             <line x1={PLOT_X0} x2={PLOT_X1} y1={t.y} y2={t.y} className="trend-chart__grid" />
@@ -93,8 +106,18 @@ export function TrendChart({ pontos, formatarValor = (v) => String(v), vazio = "
           </text>
         ))}
 
-        <path d={area} className="trend-chart__area" />
+        <path d={area} className="trend-chart__area" style={{ fill: `url(#${gradId})` }} />
         <path d={linha} className="trend-chart__linha" />
+
+        <circle cx={ultimoX} cy={ultimoY} r={5.5} className="trend-chart__ponto-atual" />
+        <text
+          x={ultimoX + (rotuloFinalEsquerda ? -10 : 10)}
+          y={Math.max(ultimoY - 10, 12)}
+          textAnchor={rotuloFinalEsquerda ? "end" : "start"}
+          className="trend-chart__rotulo-final"
+        >
+          {formatarValor(ultimo.valor)}
+        </text>
 
         {hoverIndex !== null && (
           <>
