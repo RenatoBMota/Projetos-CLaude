@@ -3,6 +3,7 @@ import { NavLink, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { api } from "../api/client";
 import { IconMenu, IconX } from "./icons";
+import { Logo, LogoIcon } from "./Logo";
 
 interface DadosAtencao {
   atrasadas: unknown[];
@@ -71,6 +72,7 @@ export function Layout({ children }: { children: ReactNode }) {
         <button className="topbar__menu-btn" aria-label="Abrir menu" onClick={() => setMenuAberto(true)}>
           <IconMenu />
         </button>
+        <LogoIcon size={26} />
         <strong>TransferLog</strong>
         {alertaCount > 0 && <span className="topbar__badge">{alertaCount}</span>}
       </header>
@@ -79,7 +81,7 @@ export function Layout({ children }: { children: ReactNode }) {
 
       <aside className={`sidebar${menuAberto ? " sidebar--aberta" : ""}`}>
         <div className="sidebar__header">
-          <h1 style={{ fontSize: 18, margin: 0 }}>TransferLog</h1>
+          <Logo size={28} tamanhoTexto={17} />
           <button className="sidebar__fechar" aria-label="Fechar menu" onClick={() => setMenuAberto(false)}>
             <IconX size={18} />
           </button>

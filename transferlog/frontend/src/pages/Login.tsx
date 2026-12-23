@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { ApiError } from "../api/client";
 import { Button } from "../components/Button";
+import { Logo } from "../components/Logo";
 
 export function Login() {
   const { login } = useAuth();
@@ -29,8 +30,10 @@ export function Login() {
   return (
     <div className="login-shell">
       <form className="card login-card" onSubmit={handleSubmit}>
-        <h1>TransferLog</h1>
-        <p style={{ color: "var(--text-muted)", marginBottom: 16 }}>
+        <div style={{ display: "flex", justifyContent: "center", marginBottom: 16 }}>
+          <Logo size={44} tamanhoTexto={24} />
+        </div>
+        <p style={{ color: "var(--text-muted)", marginBottom: 16, textAlign: "center" }}>
           Torre de controle de transferências entre filiais
         </p>
         {erro && <div className="error-box">{erro}</div>}
