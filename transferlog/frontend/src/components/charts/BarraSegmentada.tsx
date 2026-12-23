@@ -35,10 +35,10 @@ export function BarraSegmentada({ itens, vazio = "Sem dados" }: { itens: ItemSeg
             <div
               key={item.label}
               className="barra-segmentada__bloco"
-              style={{ width: `${pct}%`, background: CORES_SERIE[i % CORES_SERIE.length] }}
+              style={{ flexGrow: item.valor, flexBasis: 0, background: CORES_SERIE[i % CORES_SERIE.length] }}
               title={`${item.label}: ${item.valorExibido ?? item.valor} (${pct.toFixed(0)}%)`}
             >
-              {pct >= 10 && <span>{item.valorExibido ?? `${pct.toFixed(0)}%`}</span>}
+              {pct >= 15 && <span>{item.valorExibido ?? `${pct.toFixed(0)}%`}</span>}
             </div>
           );
         })}

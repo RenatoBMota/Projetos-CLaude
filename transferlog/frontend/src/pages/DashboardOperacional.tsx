@@ -1,7 +1,12 @@
 import { useEffect, useState } from "react";
 import { api } from "../api/client";
 import { useAuth } from "../context/AuthContext";
-import { nomeUnidade, type DashboardOperacional as DashboardOperacionalData, type Unidade } from "../api/types";
+import {
+  nomeUnidade,
+  type BacklogProtocolos as BacklogProtocolosData,
+  type DashboardOperacional as DashboardOperacionalData,
+  type Unidade,
+} from "../api/types";
 import { formatarDuracao, formatarMoeda } from "../utils/formatar";
 import { KpiTile } from "../components/KpiTile";
 import { RadialGauge } from "../components/charts/RadialGauge";
@@ -13,6 +18,7 @@ import { SectionHeader } from "../components/SectionHeader";
 import {
   IconAlertTriangle,
   IconBox,
+  IconClipboard,
   IconClipboardCheck,
   IconClock,
   IconDollar,
@@ -102,6 +108,52 @@ function SemDadosCard({ mensagem }: { mensagem: string }) {
   );
 }
 
+function tomBacklogIdade(dias: number): "ok" | "warn" | "danger" {
+  if (dias >= 7) return "danger";
+  if (dias >= 3) return "warn";
+  return "ok";
+}
+
+/** Resumo do backlog de protocolos (pedidos ainda não recebidos) — vale pra
+ * qualquer perfil, independente do filtro de período da tela. */
+function BacklogSection({ backlog }: { backlog: BacklogProtocolosData | null }) {
+  if (!backlog) return null;
+
+  const barras: ItemBarra[] = backlog.porRota.map((r) => ({
+    label: `${r.origem} → ${r.destino}`,
+    valor: r.quantidadePendente,
+    valorExibido: `${r.quantidadePendente} un.`,
+    tom: tomBacklogIdade(r.maisAntigoDias),
+  }));
+
+  return (
+    <>
+      <SectionHeader
+        icone={<IconClipboard />}
+        titulo="Backlog de protocolos"
+        subtitulo="Pedidos de transferência ainda não recebidos, independente do período selecionado"
+      />
+      <div className="kpi-row">
+        <KpiTile icone={<IconClipboard />} tom="warn" valor={backlog.skusPendentes} label="SKUs pendentes" />
+        <KpiTile icone={<IconClipboardCheck />} tom="ok" valor={backlog.skusAtendidos} label="SKUs atendidos" />
+        <KpiTile icone={<IconLayers />} tom="accent" valor={backlog.protocolosAbertos} label="Protocolos em aberto" />
+        <KpiTile
+          icone={<IconClock />}
+          tom={backlog.maisAntigo ? tomBacklogIdade(backlog.maisAntigo.dias) : "accent"}
+          valor={backlog.maisAntigo ? `${backlog.maisAntigo.dias} dia(s)` : "—"}
+          label="Backlog mais antigo"
+        />
+      </div>
+      <div className="card">
+        <div className="card-header">
+          <h2>Quantidade pendente por rota</h2>
+        </div>
+        <BarraHorizontal itens={barras} vazio="Nenhum protocolo em aberto no momento." />
+      </div>
+    </>
+  );
+}
+
 const STATUS_OTIF: Record<"ok" | "warn" | "danger", string> = {
   ok: "Dentro da meta",
   warn: "Abaixo da meta, mas recuperável",
@@ -139,6 +191,7 @@ export function DashboardOperacional() {
   const [dados, setDados] = useState<DashboardOperacionalData | null>(null);
   const [porFilial, setPorFilial] = useState<FilialDashboard[] | null>(null);
   const [gerencial, setGerencial] = useState<DashboardGerencialData | null>(null);
+  const [backlog, setBacklog] = useState<BacklogProtocolosData | null>(null);
   const [erro, setErro] = useState<string | null>(null);
 
   useEffect(() => {
@@ -153,6 +206,7 @@ export function DashboardOperacional() {
         .then(setDados)
         .catch((err) => setErro(err.message));
     }
+    api.get<BacklogProtocolosData>("/protocolos/backlog").then(setBacklog).catch(() => {});
   }, [verGerencial]);
 
   useEffect(() => {
@@ -275,6 +329,8 @@ export function DashboardOperacional() {
             vazio="Nenhuma transferência em aberto."
           />
         </div>
+
+        <BacklogSection backlog={backlog} />
 
         <SectionHeader icone={<IconTrendUp />} titulo="Tendência" subtitulo="Volume de transferências criadas dia a dia no período" />
         <div className="card">
@@ -401,6 +457,7 @@ export function DashboardOperacional() {
           label="Com divergência"
         />
       </div>
+      <BacklogSection backlog={backlog} />
     </div>
   );
 }
