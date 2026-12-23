@@ -91,6 +91,16 @@ function RankingCard({ titulo, itens, tomPadrao, vazio }: { titulo: string; iten
   );
 }
 
+/** Substitui uma grade inteira de cards "Sem dados" por uma única mensagem,
+ * quando nenhum dos rankings da seção tem o que mostrar. */
+function SemDadosCard({ mensagem }: { mensagem: string }) {
+  return (
+    <div className="card">
+      <p style={{ color: "var(--text-muted)", margin: 0 }}>{mensagem}</p>
+    </div>
+  );
+}
+
 const STATUS_OTIF: Record<"ok" | "warn" | "danger", string> = {
   ok: "Dentro da meta",
   warn: "Abaixo da meta, mas recuperável",
@@ -301,28 +311,43 @@ export function DashboardOperacional() {
         </div>
 
         <SectionHeader icone={<IconAlertTriangle />} titulo="Atrasos" subtitulo="Onde o prazo está estourando, e por quê" />
-        <div className="section-grid">
-          <RankingCard titulo="Atrasadas por origem" tomPadrao="danger" itens={gerencial.atrasadasPorOrigem.map((f) => ({ label: f.nome, valor: f.quantidade }))} />
-          <RankingCard titulo="Atrasadas por destino" tomPadrao="danger" itens={gerencial.atrasadasPorDestino.map((f) => ({ label: f.nome, valor: f.quantidade }))} />
-          <RankingCard titulo="Rotas críticas (mais atrasos)" tomPadrao="danger" itens={gerencial.heatmapRotasCriticas.map((f) => ({ label: f.rota, valor: f.quantidadeAtrasos }))} />
-          <RankingCard titulo="Atrasos por etapa (causa raiz)" tomPadrao="danger" itens={gerencial.atrasosPorEtapa.map((f) => ({ label: f.nome, valor: f.quantidade }))} />
-        </div>
+        {gerencial.atrasadasPorOrigem.length === 0 &&
+        gerencial.atrasadasPorDestino.length === 0 &&
+        gerencial.heatmapRotasCriticas.length === 0 &&
+        gerencial.atrasosPorEtapa.length === 0 ? (
+          <SemDadosCard mensagem="Nenhum atraso no período. 🎉" />
+        ) : (
+          <div className="section-grid">
+            <RankingCard titulo="Atrasadas por origem" tomPadrao="danger" itens={gerencial.atrasadasPorOrigem.map((f) => ({ label: f.nome, valor: f.quantidade }))} />
+            <RankingCard titulo="Atrasadas por destino" tomPadrao="danger" itens={gerencial.atrasadasPorDestino.map((f) => ({ label: f.nome, valor: f.quantidade }))} />
+            <RankingCard titulo="Rotas críticas (mais atrasos)" tomPadrao="danger" itens={gerencial.heatmapRotasCriticas.map((f) => ({ label: f.rota, valor: f.quantidadeAtrasos }))} />
+            <RankingCard titulo="Atrasos por etapa (causa raiz)" tomPadrao="danger" itens={gerencial.atrasosPorEtapa.map((f) => ({ label: f.nome, valor: f.quantidade }))} />
+          </div>
+        )}
 
         <SectionHeader icone={<IconClipboardCheck />} titulo="Qualidade e divergências" subtitulo="Indício de problema de processo, não acaso" />
-        <div className="section-grid">
-          <RankingCard titulo="Filiais com mais divergências" tomPadrao="danger" itens={gerencial.rankingDivergenciasPorFilial.map((f) => ({ label: f.nome, valor: f.quantidade }))} />
-          <RankingCard titulo="Produtos mais divergentes" tomPadrao="danger" itens={gerencial.rankingProdutosMaisDivergentes.map((f) => ({ label: f.produto, valor: f.quantidade }))} />
-        </div>
+        {gerencial.rankingDivergenciasPorFilial.length === 0 && gerencial.rankingProdutosMaisDivergentes.length === 0 ? (
+          <SemDadosCard mensagem="Nenhuma divergência no período." />
+        ) : (
+          <div className="section-grid">
+            <RankingCard titulo="Filiais com mais divergências" tomPadrao="danger" itens={gerencial.rankingDivergenciasPorFilial.map((f) => ({ label: f.nome, valor: f.quantidade }))} />
+            <RankingCard titulo="Produtos mais divergentes" tomPadrao="danger" itens={gerencial.rankingProdutosMaisDivergentes.map((f) => ({ label: f.produto, valor: f.quantidade }))} />
+          </div>
+        )}
 
         <SectionHeader icone={<IconTruck />} titulo="Transporte e custo" />
-        <div className="section-grid">
-          <RankingCard titulo="Transportadoras mais usadas" tomPadrao="accent" itens={gerencial.rankingTransportadoras.map((f) => ({ label: f.transportadora, valor: f.quantidade }))} />
-          <RankingCard
-            titulo="Valor por rota"
-            tomPadrao="accent"
-            itens={gerencial.valorPorRota.map((f) => ({ label: f.rota, valor: f.valor, valorExibido: formatarMoeda(f.valor) }))}
-          />
-        </div>
+        {gerencial.rankingTransportadoras.length === 0 && gerencial.valorPorRota.length === 0 ? (
+          <SemDadosCard mensagem="Nenhuma transferência com transportadora ou frete no período." />
+        ) : (
+          <div className="section-grid">
+            <RankingCard titulo="Transportadoras mais usadas" tomPadrao="accent" itens={gerencial.rankingTransportadoras.map((f) => ({ label: f.transportadora, valor: f.quantidade }))} />
+            <RankingCard
+              titulo="Valor por rota"
+              tomPadrao="accent"
+              itens={gerencial.valorPorRota.map((f) => ({ label: f.rota, valor: f.valor, valorExibido: formatarMoeda(f.valor) }))}
+            />
+          </div>
+        )}
       </div>
     );
   }

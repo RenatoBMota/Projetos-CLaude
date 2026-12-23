@@ -496,7 +496,10 @@ th {
 .barra-linha__label {
   font-size: 13.5px;
   color: var(--text);
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  min-width: 0;
 }
 .barra-linha__trilho {
   height: 12px;
@@ -652,6 +655,11 @@ th {
 }
 .section-grid > .card {
   margin-bottom: 0;
+}
+@media (max-width: 900px) {
+  .section-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* Barra segmentada (tall) — uma só barra dividida em partes proporcionais */
