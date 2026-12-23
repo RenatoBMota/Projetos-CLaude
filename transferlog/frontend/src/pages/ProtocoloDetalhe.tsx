@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { api, ApiError } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { useConfirm } from "../context/ConfirmContext";
@@ -126,6 +126,17 @@ export function ProtocoloDetalhe() {
             {p.importacao.resultadoValidacao.length > 0 && (
               <> {p.importacao.resultadoValidacao.length} linha(s) foram ignoradas por inconsistência na planilha original.</>
             )}
+          </p>
+        )}
+        {p.transferenciasConciliadas && p.transferenciasConciliadas.length > 0 && (
+          <p style={{ marginTop: 12, color: "var(--text-muted)" }}>
+            Conciliado pela(s) NF:{" "}
+            {p.transferenciasConciliadas.map((t, i) => (
+              <span key={t.id}>
+                {i > 0 && ", "}
+                <Link to={`/transferencias/${t.id}`}>{t.numeroNF}/{t.serie}</Link>
+              </span>
+            ))}
           </p>
         )}
         {podeCancelar && p.status !== "CANCELADO" && p.status !== "CONCLUIDO" && (

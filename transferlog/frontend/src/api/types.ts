@@ -117,6 +117,7 @@ export interface Transferencia {
   transferenciaOrigemId: string | null;
   transferenciaOrigem: Transferencia | null;
   devolucoes: Transferencia[];
+  protocolo: { id: string; numero: string } | null;
   itens: ItemTransferencia[];
   eventos: EventoAuditoria[];
   createdAt: string;
@@ -212,8 +213,23 @@ export interface Protocolo {
   itens: ProtocoloItem[];
   importacao?: ProtocoloImportacao;
   historico?: ProtocoloHistoricoEntry[];
+  transferenciasConciliadas?: { id: string; numeroNF: string; serie: string; status: StatusTransferencia }[];
   createdAt: string;
   updatedAt: string;
+}
+
+export interface ResultadoConciliacao {
+  protocoloId: string;
+  protocoloNumero: string;
+  protocoloStatus: StatusProtocolo;
+  itensAtendidos: Array<{
+    codigoInterno: string;
+    descricao: string;
+    quantidade: number;
+    status: StatusProtocoloItem;
+    excedente: boolean;
+  }>;
+  itensForaDoProtocolo: Array<{ codigoInterno: string; descricao: string; quantidade: number }>;
 }
 
 export interface PreviaImportacaoProtocolo {

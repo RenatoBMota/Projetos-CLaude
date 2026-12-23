@@ -305,6 +305,20 @@ export async function criarProtocolo(input: CriarProtocoloInput) {
   });
 }
 
+/** Protocolos do tipo Pedido ainda em aberto para a rota (origem/destino) da NF — usados para sugerir a conciliação na tela de upload. */
+export async function listarProtocolosAbertosPedido(origemId: string, destinoId: string) {
+  return prisma.protocolo.findMany({
+    where: {
+      tipo: TipoProtocolo.PEDIDO,
+      origemId,
+      destinoId,
+      status: { in: STATUS_PROTOCOLO_ABERTO },
+    },
+    include: { itens: { where: { status: { not: StatusProtocoloItem.CANCELADO } } } },
+    orderBy: { createdAt: "asc" },
+  });
+}
+
 function calcularStatusItem(quantidadeSolicitada: number, quantidadeAtendida: number): StatusProtocoloItem {
   if (quantidadeAtendida <= 0) return StatusProtocoloItem.PENDENTE;
   if (quantidadeAtendida >= quantidadeSolicitada) return StatusProtocoloItem.ATENDIDO;
@@ -329,6 +343,134 @@ function calcularStatusProtocolo(itens: { status: StatusProtocoloItem }[]): Stat
     (i) => i.status === StatusProtocoloItem.ATENDIDO || i.status === StatusProtocoloItem.PARCIAL,
   );
   return algumAtendimento ? StatusProtocolo.PARCIALMENTE_ATENDIDO : StatusProtocolo.PENDENTE;
+}
+
+export interface ItemNfeParaConciliacao {
+  codigoInterno: string;
+  descricao: string;
+  quantidade: number;
+}
+
+export interface ResultadoConciliacao {
+  protocoloId: string;
+  protocoloNumero: string;
+  protocoloStatus: StatusProtocolo;
+  itensAtendidos: Array<{ codigoInterno: string; descricao: string; quantidade: number; status: StatusProtocoloItem; excedente: boolean }>;
+  itensForaDoProtocolo: Array<{ codigoInterno: string; descricao: string; quantidade: number }>;
+}
+
+/**
+ * Conciliação automática do tipo Pedido: ao confirmar a criação da transferência
+ * a partir de uma NF vinculada a um protocolo, casa os itens da NF com os itens
+ * do protocolo pelo código interno e credita a quantidade recebida — sem exigir
+ * confirmação manual item a item (essa continua existindo à parte, para a
+ * modalidade Ajuste gerencial). Roda dentro da mesma transação que cria a
+ * transferência, recebendo o client transacional (tx) do chamador.
+ */
+export async function conciliarProtocoloComNfe(
+  tx: Prisma.TransactionClient,
+  protocoloId: string,
+  itensNfe: ItemNfeParaConciliacao[],
+  usuarioId: string,
+  numeroNF: string,
+  serieNF: string,
+): Promise<ResultadoConciliacao> {
+  const protocolo = await tx.protocolo.findUniqueOrThrow({
+    where: { id: protocoloId },
+    include: { itens: true },
+  });
+
+  if (protocolo.status === StatusProtocolo.CANCELADO || protocolo.status === StatusProtocolo.CONCLUIDO) {
+    throw new Error(`Protocolo ${protocolo.numero} não está em aberto para conciliação`);
+  }
+
+  const itensAtuais = [...protocolo.itens];
+  const itensAtendidos: ResultadoConciliacao["itensAtendidos"] = [];
+  const itensForaDoProtocolo: ResultadoConciliacao["itensForaDoProtocolo"] = [];
+
+  for (const itemNfe of itensNfe) {
+    const idx = itensAtuais.findIndex(
+      (i) => i.codigoInterno === itemNfe.codigoInterno && i.status !== StatusProtocoloItem.CANCELADO,
+    );
+    if (idx === -1) {
+      itensForaDoProtocolo.push({
+        codigoInterno: itemNfe.codigoInterno,
+        descricao: itemNfe.descricao,
+        quantidade: itemNfe.quantidade,
+      });
+      continue;
+    }
+
+    const item = itensAtuais[idx];
+    const novaQuantidadeAtendida = item.quantidadeAtendida + itemNfe.quantidade;
+    const excedente = novaQuantidadeAtendida > item.quantidadeSolicitada;
+    const novoStatus = calcularStatusItem(item.quantidadeSolicitada, novaQuantidadeAtendida);
+
+    const itemAtualizado = await tx.protocoloItem.update({
+      where: { id: item.id },
+      data: {
+        quantidadeAtendida: novaQuantidadeAtendida,
+        quantidadePendente: Math.max(item.quantidadeSolicitada - novaQuantidadeAtendida, 0),
+        status: novoStatus,
+      },
+    });
+    itensAtuais[idx] = itemAtualizado;
+
+    await tx.protocoloRecebimento.create({
+      data: {
+        protocoloItemId: item.id,
+        quantidadeRecebida: itemNfe.quantidade,
+        justificativa: excedente
+          ? `Conciliação automática via NF ${numeroNF}/${serieNF} — quantidade recebida (${novaQuantidadeAtendida}) maior que a solicitada (${item.quantidadeSolicitada}).`
+          : undefined,
+        usuarioId,
+      },
+    });
+
+    await tx.protocoloHistorico.create({
+      data: {
+        protocoloId,
+        protocoloItemId: item.id,
+        tipo: TipoEventoProtocolo.CONFIRMACAO_RECEBIMENTO,
+        usuarioId,
+        observacao: `Conciliado automaticamente via NF ${numeroNF}/${serieNF}: ${itemNfe.quantidade} unidade(s)${
+          excedente ? " (excedeu a quantidade solicitada)" : ""
+        } — saldo pendente ${itemAtualizado.quantidadePendente}.`,
+      },
+    });
+
+    itensAtendidos.push({
+      codigoInterno: item.codigoInterno,
+      descricao: item.descricao,
+      quantidade: itemNfe.quantidade,
+      status: novoStatus,
+      excedente,
+    });
+  }
+
+  if (itensForaDoProtocolo.length > 0) {
+    await tx.protocoloHistorico.create({
+      data: {
+        protocoloId,
+        tipo: TipoEventoProtocolo.CONFIRMACAO_RECEBIMENTO,
+        usuarioId,
+        observacao: `NF ${numeroNF}/${serieNF} trouxe ${itensForaDoProtocolo.length} produto(s) fora deste protocolo: ${itensForaDoProtocolo
+          .map((i) => i.codigoInterno)
+          .join(", ")}.`,
+      },
+    });
+  }
+
+  const novoStatusProtocolo = calcularStatusProtocolo(itensAtuais);
+  await tx.protocolo.update({ where: { id: protocoloId }, data: { status: novoStatusProtocolo } });
+
+  return {
+    protocoloId,
+    protocoloNumero: protocolo.numero,
+    protocoloStatus: novoStatusProtocolo,
+    itensAtendidos,
+    itensForaDoProtocolo,
+  };
 }
 
 export interface RegistrarRecebimentoInput {

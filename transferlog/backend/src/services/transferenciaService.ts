@@ -2,6 +2,7 @@ import { Prioridade, StatusTransferencia, StatusTratativa, TipoDivergencia, Tipo
 import { prisma } from "../prisma";
 import { NfeParsed, contarItensTotal, contarSkusDistintos } from "./nfeParser";
 import { calcularPrazoPrevisto, obterPrazoHoras, resolverUnidadePorCnpj } from "./unidadeService";
+import { conciliarProtocoloComNfe, ResultadoConciliacao } from "./protocoloService";
 
 /** Busca a transportadora pelo nome (case-insensitive) ou cria uma nova cadastrada. */
 async function resolverOuCriarTransportadora(nome: string): Promise<string> {
@@ -35,6 +36,7 @@ export async function criarTransferencia(
   dataPedido: Date,
   xmlOriginal?: string,
   prioridade: Prioridade = Prioridade.NORMAL,
+  protocoloId?: string,
 ) {
   const origem = await resolverUnidadePorCnpj(nfe.emitenteCnpj);
   const destino = await resolverUnidadePorCnpj(nfe.destinatarioCnpj);
@@ -53,42 +55,62 @@ export async function criarTransferencia(
     throw new Error(`Já existe uma transferência criada para a NF ${nfe.numeroNF}/${nfe.serie}`);
   }
 
-  return prisma.transferencia.create({
-    data: {
-      numeroNF: nfe.numeroNF,
-      serie: nfe.serie,
-      numeroPedido: nfe.numeroPedido,
-      origemId: origem.id,
-      destinoId: destino.id,
-      dataPedido,
-      dataEmissao: nfe.dataEmissao,
-      dataEmissaoConfiavel: nfe.dataEmissaoConfiavel,
-      valorTotal: nfe.valorTotal,
-      qtdVolumes: nfe.qtdVolumes,
-      pesoBruto: nfe.pesoBruto,
-      qtdSku: contarSkusDistintos(nfe.itens),
-      qtdItensTotal: contarItensTotal(nfe.itens),
-      prazoPrevisto,
-      xmlOriginal,
-      prioridade,
-      status: StatusTransferencia.PENDENTE_SEPARACAO,
-      itens: {
-        create: nfe.itens.map((item) => ({
-          codigoInterno: item.codigoInterno,
-          descricao: item.descricao,
-          ncm: item.ncm,
-          cfop: item.cfop,
-          quantidade: item.quantidade,
-        })),
-      },
-      eventos: {
-        create: {
-          tipo: TipoEvento.UPLOAD,
-          usuarioId,
+  if (protocoloId) {
+    const protocolo = await prisma.protocolo.findUnique({ where: { id: protocoloId } });
+    if (!protocolo) {
+      throw new Error("Protocolo selecionado não encontrado");
+    }
+    if (protocolo.origemId !== origem.id || protocolo.destinoId !== destino.id) {
+      throw new Error("O protocolo selecionado é de outra rota (origem/destino não correspondem à NF)");
+    }
+  }
+
+  return prisma.$transaction(async (tx) => {
+    const transferencia = await tx.transferencia.create({
+      data: {
+        numeroNF: nfe.numeroNF,
+        serie: nfe.serie,
+        numeroPedido: nfe.numeroPedido,
+        origemId: origem.id,
+        destinoId: destino.id,
+        dataPedido,
+        dataEmissao: nfe.dataEmissao,
+        dataEmissaoConfiavel: nfe.dataEmissaoConfiavel,
+        valorTotal: nfe.valorTotal,
+        qtdVolumes: nfe.qtdVolumes,
+        pesoBruto: nfe.pesoBruto,
+        qtdSku: contarSkusDistintos(nfe.itens),
+        qtdItensTotal: contarItensTotal(nfe.itens),
+        prazoPrevisto,
+        xmlOriginal,
+        prioridade,
+        status: StatusTransferencia.PENDENTE_SEPARACAO,
+        protocoloId,
+        itens: {
+          create: nfe.itens.map((item) => ({
+            codigoInterno: item.codigoInterno,
+            descricao: item.descricao,
+            ncm: item.ncm,
+            cfop: item.cfop,
+            quantidade: item.quantidade,
+          })),
+        },
+        eventos: {
+          create: {
+            tipo: TipoEvento.UPLOAD,
+            usuarioId,
+          },
         },
       },
-    },
-    include: { itens: true, origem: true, destino: true },
+      include: { itens: true, origem: true, destino: true },
+    });
+
+    let conciliacao: ResultadoConciliacao | null = null;
+    if (protocoloId) {
+      conciliacao = await conciliarProtocoloComNfe(tx, protocoloId, nfe.itens, usuarioId, nfe.numeroNF, nfe.serie);
+    }
+
+    return { ...transferencia, conciliacao };
   });
 }
 

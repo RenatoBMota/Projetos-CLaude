@@ -110,6 +110,7 @@ const criarTransferenciaSchema = z.object({
   pesoBruto: z.number().nonnegative(),
   itens: z.array(nfeItemSchema).min(1),
   prioridade: z.nativeEnum(Prioridade).default(Prioridade.NORMAL),
+  protocoloId: z.string().optional(),
 });
 
 /**
@@ -126,8 +127,15 @@ transferenciasRouter.post("/", requirePerfil(Perfil.ANALISTA), async (req, res) 
   }
 
   try {
-    const { arquivoPath, dataPedido, prioridade, ...nfe } = parsed.data;
-    const transferencia = await criarTransferencia(nfe, req.auth!.sub, dataPedido, arquivoPath, prioridade);
+    const { arquivoPath, dataPedido, prioridade, protocoloId, ...nfe } = parsed.data;
+    const transferencia = await criarTransferencia(
+      nfe,
+      req.auth!.sub,
+      dataPedido,
+      arquivoPath,
+      prioridade,
+      protocoloId,
+    );
     res.status(201).json(transferencia);
   } catch (err) {
     res.status(422).json({ error: (err as Error).message });
@@ -276,6 +284,7 @@ async function carregarTransferenciaAutorizada(req: any, res: any) {
       transportadora: true,
       transferenciaOrigem: true,
       devolucoes: true,
+      protocolo: { select: { id: true, numero: true } },
       tratativaResponsavel: { select: { id: true, nome: true } },
       eventos: {
         include: { usuario: { select: { nome: true } } },

@@ -218,6 +218,12 @@ model Transferencia {
 
   xmlOriginal String?
 
+  // Protocolo (solicitação de transferência) que esta NF concilia/atende,
+  // quando a transferência foi criada a partir de um upload vinculado a um
+  // protocolo em aberto (uma NF concilia no máximo um protocolo).
+  protocoloId String?
+  protocolo   Protocolo? @relation("ProtocoloConciliado", fields: [protocoloId], references: [id])
+
   itens   ItemTransferencia[]
   eventos EventoAuditoria[]
 
@@ -289,6 +295,9 @@ model Protocolo {
   itens      ProtocoloItem[]
   importacao ProtocoloImportacao?
   historico  ProtocoloHistorico[]
+
+  // Transferências (NFs) que já conciliaram total ou parcialmente este protocolo.
+  transferenciasConciliadas Transferencia[] @relation("ProtocoloConciliado")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

@@ -10,6 +10,7 @@ import {
   cancelarItem,
   cancelarProtocolo,
   criarProtocolo,
+  listarProtocolosAbertosPedido,
   montarPreviaImportacaoExcel,
   obterBacklogProtocolos,
   registrarRecebimentoManual,
@@ -165,6 +166,32 @@ protocolosRouter.get("/", async (req, res) => {
   });
 });
 
+const abertosQuerySchema = z.object({
+  origemId: z.string().min(1),
+  destinoId: z.string().min(1),
+});
+
+/**
+ * Protocolos do tipo Pedido, em aberto, para a rota da NF que está sendo
+ * carregada — usado na tela de upload para sugerir a qual protocolo a
+ * transferência deve se conciliar.
+ */
+protocolosRouter.get("/abertos", async (req, res) => {
+  const parsed = abertosQuerySchema.safeParse(req.query);
+  if (!parsed.success) {
+    return res.status(400).json({ error: parsed.error.flatten() });
+  }
+  const { origemId, destinoId } = parsed.data;
+  const auth = req.auth!;
+  const isAdmin = auth.perfil === Perfil.ADMINISTRADOR;
+  if (!isAdmin && !auth.unidadeIds.includes(origemId) && !auth.unidadeIds.includes(destinoId)) {
+    return res.status(403).json({ error: "Sem acesso a esta rota" });
+  }
+
+  const protocolos = await listarProtocolosAbertosPedido(origemId, destinoId);
+  res.json(protocolos);
+});
+
 /** Painel de backlog: fila por rota, SKUs pendentes/atendidos e idade do backlog. */
 protocolosRouter.get("/backlog", async (req, res) => {
   const auth = req.auth!;
@@ -184,6 +211,7 @@ protocolosRouter.get("/:id", async (req, res) => {
       importacao: true,
       itens: { include: { recebimentos: { include: { usuario: { select: { id: true, nome: true } } } } } },
       historico: { include: { usuario: { select: { id: true, nome: true } } }, orderBy: { dataHora: "asc" } },
+      transferenciasConciliadas: { select: { id: true, numeroNF: true, serie: true, status: true } },
     },
   });
   if (!protocolo) {

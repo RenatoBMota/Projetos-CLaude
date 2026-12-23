@@ -1,7 +1,7 @@
-import { useState, type DragEvent } from "react";
+import { useEffect, useState, type DragEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, ApiError } from "../api/client";
-import { nomeUnidade, type Prioridade, type Unidade } from "../api/types";
+import { nomeUnidade, type Prioridade, type Protocolo, type ResultadoConciliacao, type Unidade } from "../api/types";
 import { formatarData, formatarDataHora } from "../utils/formatar";
 import { Button } from "../components/Button";
 import { useToast } from "../context/ToastContext";
@@ -37,6 +37,11 @@ interface ResumoResponse {
   fonte: "XML" | "PDF_OCR";
 }
 
+interface TransferenciaCriada {
+  id: string;
+  conciliacao: ResultadoConciliacao | null;
+}
+
 export function UploadNota() {
   const navigate = useNavigate();
   const { mostrarToast } = useToast();
@@ -49,6 +54,41 @@ export function UploadNota() {
   const [itens, setItens] = useState<NfeItemEditavel[]>([]);
   const [erro, setErro] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(false);
+  const [protocolosAbertos, setProtocolosAbertos] = useState<Protocolo[]>([]);
+  const [protocoloId, setProtocoloId] = useState("");
+
+  useEffect(() => {
+    if (!resumo) {
+      setProtocolosAbertos([]);
+      setProtocoloId("");
+      return;
+    }
+    api
+      .get<Protocolo[]>(`/protocolos/abertos?origemId=${resumo.origem.id}&destinoId=${resumo.destino.id}`)
+      .then((lista) => {
+        setProtocolosAbertos(lista);
+        setProtocoloId(lista.length === 1 ? lista[0].id : "");
+      })
+      .catch(() => setProtocolosAbertos([]));
+  }, [resumo]);
+
+  const protocoloSelecionado = protocolosAbertos.find((p) => p.id === protocoloId) ?? null;
+
+  interface ItemComSituacao extends NfeItemEditavel {
+    situacao: "Corresponde" | "Excedente" | "Fora do protocolo";
+    itemProtocolo?: Protocolo["itens"][number];
+  }
+
+  function previaConciliacao(protocolo: Protocolo): ItemComSituacao[] {
+    return itens.map((item) => {
+      const itemProtocolo = protocolo.itens.find((i) => i.codigoInterno === item.codigoInterno);
+      if (!itemProtocolo) {
+        return { ...item, situacao: "Fora do protocolo" };
+      }
+      const excedente = item.quantidade > itemProtocolo.quantidadePendente;
+      return { ...item, situacao: excedente ? "Excedente" : "Corresponde", itemProtocolo };
+    });
+  }
 
   async function lerNf(file: File) {
     setErro(null);
@@ -134,7 +174,7 @@ export function UploadNota() {
     setErro(null);
     setCarregando(true);
     try {
-      const transferencia = await api.post<{ id: string }>("/transferencias", {
+      const transferencia = await api.post<TransferenciaCriada>("/transferencias", {
         arquivoPath: resumo.arquivoPath,
         numeroNF: campos.numeroNF,
         serie: campos.serie,
@@ -149,8 +189,20 @@ export function UploadNota() {
         pesoBruto: campos.pesoBruto,
         prioridade,
         itens,
+        protocoloId: protocoloId || undefined,
       });
-      mostrarToast(`Transferência do pedido ${campos.numeroPedido} criada com sucesso.`);
+      const conciliacao = transferencia.conciliacao;
+      if (conciliacao) {
+        const foraTexto =
+          conciliacao.itensForaDoProtocolo.length > 0
+            ? ` ${conciliacao.itensForaDoProtocolo.length} item(ns) da NF não pertence(m) ao protocolo.`
+            : "";
+        mostrarToast(
+          `Transferência criada e protocolo ${conciliacao.protocoloNumero} conciliado: ${conciliacao.itensAtendidos.length} item(ns) atualizado(s).${foraTexto}`,
+        );
+      } else {
+        mostrarToast(`Transferência do pedido ${campos.numeroPedido} criada com sucesso.`);
+      }
       navigate(`/transferencias/${transferencia.id}`);
     } catch (err) {
       const mensagem = err instanceof ApiError ? err.message : "Não foi possível criar a transferência";
@@ -285,6 +337,53 @@ export function UploadNota() {
           </table>
           <button style={{ marginTop: 12 }} onClick={adicionarItem}>+ Adicionar item</button>
         </div>
+        {protocolosAbertos.length > 0 && (
+          <div className="card">
+            <h2>Vincular a um protocolo</h2>
+            <div className="field" style={{ maxWidth: 420 }}>
+              <label>Protocolo em aberto para esta rota (opcional)</label>
+              <select value={protocoloId} onChange={(e) => setProtocoloId(e.target.value)}>
+                <option value="">Nenhum — transferência avulsa</option>
+                {protocolosAbertos.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.numero} — {p.itens.filter((i) => i.status !== "CANCELADO").length} item(ns) pendente(s)
+                  </option>
+                ))}
+              </select>
+            </div>
+            {protocoloSelecionado && (
+              <>
+                <p style={{ color: "var(--text-muted)", marginTop: 12 }}>
+                  Ao confirmar, os produtos abaixo serão conciliados com o protocolo {protocoloSelecionado.numero}.
+                </p>
+                <table>
+                  <thead>
+                    <tr><th>Código</th><th>Descrição</th><th>Qtd na NF</th><th>Pendente no protocolo</th><th>Situação</th></tr>
+                  </thead>
+                  <tbody>
+                    {previaConciliacao(protocoloSelecionado).map((item, index) => (
+                      <tr key={index}>
+                        <td>{item.codigoInterno}</td>
+                        <td>{item.descricao}</td>
+                        <td>{item.quantidade}</td>
+                        <td>{item.itemProtocolo ? item.itemProtocolo.quantidadePendente : "—"}</td>
+                        <td>
+                          <span
+                            className={`badge ${
+                              item.situacao === "Corresponde" ? "ok" : item.situacao === "Excedente" ? "warn" : "neutral"
+                            }`}
+                          >
+                            {item.situacao}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </>
+            )}
+          </div>
+        )}
         <div className="actions">
           <Button className="primary" loading={carregando} disabled={itens.length === 0 || !dataPedido} onClick={criarTransferencia}>
             Criar Transferência

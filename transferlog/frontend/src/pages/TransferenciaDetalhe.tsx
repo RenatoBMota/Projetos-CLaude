@@ -109,6 +109,11 @@ export function TransferenciaDetalhe() {
           NF {t.numeroNF} — Pedido {t.numeroPedido} <StatusBadge status={t.status} itens={t.itens} />
           {t.prioridade === "URGENTE" && <span className="badge danger" style={{ marginLeft: 8 }}>Urgente</span>}
           {t.numeroBonus && <span className="badge neutral" style={{ marginLeft: 8 }}>Bônus nº {t.numeroBonus}</span>}
+          {t.protocolo && (
+            <Link to={`/protocolos/${t.protocolo.id}`} className="badge neutral" style={{ marginLeft: 8 }}>
+              Protocolo {t.protocolo.numero}
+            </Link>
+          )}
         </span>
         <Button loading={baixandoDanfe} onClick={baixarDanfe} style={{ fontSize: 14 }}>
           Baixar DANFE
