@@ -1,6 +1,7 @@
 export interface ItemSegmento {
   label: string;
   valor: number;
+  valorExibido?: string;
 }
 
 const CORES_SERIE = [
@@ -35,9 +36,9 @@ export function BarraSegmentada({ itens, vazio = "Sem dados" }: { itens: ItemSeg
               key={item.label}
               className="barra-segmentada__bloco"
               style={{ width: `${pct}%`, background: CORES_SERIE[i % CORES_SERIE.length] }}
-              title={`${item.label}: ${item.valor} (${pct.toFixed(0)}%)`}
+              title={`${item.label}: ${item.valorExibido ?? item.valor} (${pct.toFixed(0)}%)`}
             >
-              {pct >= 10 && <span>{pct.toFixed(0)}%</span>}
+              {pct >= 10 && <span>{item.valorExibido ?? `${pct.toFixed(0)}%`}</span>}
             </div>
           );
         })}
@@ -46,7 +47,7 @@ export function BarraSegmentada({ itens, vazio = "Sem dados" }: { itens: ItemSeg
         {comValor.map((item, i) => (
           <div key={item.label} className="barra-segmentada__legenda-item">
             <span className="barra-segmentada__swatch" style={{ background: CORES_SERIE[i % CORES_SERIE.length] }} />
-            {item.label} <strong>{item.valor}</strong>
+            {item.label} <strong>{item.valorExibido ?? item.valor}</strong>
           </div>
         ))}
       </div>

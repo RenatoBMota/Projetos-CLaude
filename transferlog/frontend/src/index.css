@@ -476,6 +476,57 @@ th {
   background: var(--border);
 }
 
+/* MeterLista: várias razões contra a mesma meta, uma por linha */
+.meter-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.meter-lista__topo {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+}
+.meter-lista__label {
+  font-size: 13.5px;
+  color: var(--text);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.meter-lista__valor {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-h);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+.meter-lista .meter {
+  margin-top: 6px;
+}
+
+/* Destaque de tempo total ao final de um pipeline de etapas */
+.tempo-total-destaque {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--border);
+}
+.tempo-total-destaque__label {
+  font-size: 13.5px;
+  color: var(--text-muted);
+}
+.tempo-total-destaque__valor {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--text-h);
+  font-variant-numeric: tabular-nums;
+}
+
 /* BarraHorizontal: ranking chart used on the gerencial dashboard */
 .barra-lista {
   display: flex;

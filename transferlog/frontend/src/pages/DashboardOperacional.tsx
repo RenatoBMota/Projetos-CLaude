@@ -7,6 +7,7 @@ import { KpiTile } from "../components/KpiTile";
 import { RadialGauge } from "../components/charts/RadialGauge";
 import { BarraHorizontal, type ItemBarra } from "../components/charts/BarraHorizontal";
 import { BarraSegmentada } from "../components/charts/BarraSegmentada";
+import { MeterLista, type ItemMeter } from "../components/charts/MeterLista";
 import { TrendChart } from "../components/charts/TrendChart";
 import { SectionHeader } from "../components/SectionHeader";
 import {
@@ -188,15 +189,37 @@ export function DashboardOperacional() {
       { aguardandoSeparacao: 0, carregadas: 0, emTransito: 0, aguardandoConferencia: 0, comDivergencia: 0 },
     );
 
-    const itensTempos: ItemBarra[] = [
-      { chave: "separacao", label: "Separação", valor: gerencial.tempoMedioSeparacaoHoras },
-      { chave: "faturamento", label: "Faturamento → carregamento", valor: gerencial.tempoMedioFaturamentoCarregamentoHoras },
-      { chave: "transito", label: "Em trânsito", valor: gerencial.tempoMedioTransitoHoras },
-      { chave: "conferencia", label: "Conferência", valor: gerencial.tempoMedioConferenciaHoras },
-      { chave: "total", label: "Pedido → finalização", valor: gerencial.tempoMedioPedidoFinalizacaoHoras },
+    const etapasPipeline = [
+      { label: "Separação", valor: gerencial.tempoMedioSeparacaoHoras },
+      { label: "Faturamento → carregamento", valor: gerencial.tempoMedioFaturamentoCarregamentoHoras },
+      { label: "Em trânsito", valor: gerencial.tempoMedioTransitoHoras },
+      { label: "Conferência", valor: gerencial.tempoMedioConferenciaHoras },
     ]
-      .filter((i): i is { chave: string; label: string; valor: number } => i.valor !== null)
+      .filter((i): i is { label: string; valor: number } => i.valor !== null)
       .map((i) => ({ label: i.label, valor: i.valor, valorExibido: formatarDuracao(i.valor) }));
+
+    const tempoTotalPedidoFinalizacao = gerencial.tempoMedioPedidoFinalizacaoHoras;
+
+    const metasOtifFilial: ItemMeter[] = gerencial.otifPorFilial.map((f) => ({
+      label: f.nome,
+      percentual: f.percentual,
+      valorExibido: `${f.percentual.toFixed(0)}% (${f.total})`,
+    }));
+    const metasOtifRota: ItemMeter[] = gerencial.otifPorRota.map((f) => ({
+      label: f.nome,
+      percentual: f.percentual,
+      valorExibido: `${f.percentual.toFixed(0)}% (${f.total})`,
+    }));
+    const metasOnTimeFilial: ItemMeter[] = gerencial.onTimePorFilial.map((f) => ({
+      label: f.nome,
+      percentual: f.percentual,
+      valorExibido: `${f.percentual.toFixed(0)}% (${f.total})`,
+    }));
+    const metasInFullFilial: ItemMeter[] = gerencial.inFullPorFilial.map((f) => ({
+      label: f.nome,
+      percentual: f.percentual,
+      valorExibido: `${f.percentual.toFixed(0)}% (${f.total})`,
+    }));
 
     return (
       <div>
@@ -261,53 +284,51 @@ export function DashboardOperacional() {
           />
         </div>
 
-        {itensTempos.length > 0 && (
+        {(etapasPipeline.length > 0 || tempoTotalPedidoFinalizacao !== null) && (
           <>
-            <SectionHeader icone={<IconClock />} titulo="Tempos de ciclo" subtitulo="Duração média de cada etapa da operação" />
+            <SectionHeader icone={<IconClock />} titulo="Tempos de ciclo" subtitulo="Duração média de cada etapa, em sequência" />
             <div className="card">
-              <BarraHorizontal itens={itensTempos} tomPadrao="accent" />
+              {etapasPipeline.length > 0 ? (
+                <BarraSegmentada itens={etapasPipeline} vazio="Sem dados de tempo no período." />
+              ) : (
+                <p style={{ color: "var(--text-muted)" }}>Sem dados de tempo no período.</p>
+              )}
+              {tempoTotalPedidoFinalizacao !== null && (
+                <div className="tempo-total-destaque">
+                  <span className="tempo-total-destaque__label">Pedido → finalização (ponta a ponta)</span>
+                  <span className="tempo-total-destaque__valor">{formatarDuracao(tempoTotalPedidoFinalizacao)}</span>
+                </div>
+              )}
             </div>
           </>
         )}
 
-        <SectionHeader icone={<IconTarget />} titulo="Cumprimento de prazo" subtitulo="OTIF: pedido entregue completo (In Full) e no prazo (On Time)" />
+        <SectionHeader icone={<IconTarget />} titulo="Cumprimento de prazo" subtitulo="OTIF: pedido entregue completo (In Full) e no prazo (On Time) — meta 90%" />
         <div className="section-grid">
-          <RankingCard
-            titulo="OTIF por filial"
-            itens={gerencial.otifPorFilial.map((f) => ({
-              label: f.nome,
-              valor: f.percentual,
-              valorExibido: `${f.percentual.toFixed(0)}% (${f.total})`,
-              tom: tomOtif(f.percentual),
-            }))}
-          />
-          <RankingCard
-            titulo="OTIF por rota"
-            itens={gerencial.otifPorRota.map((f) => ({
-              label: f.nome,
-              valor: f.percentual,
-              valorExibido: `${f.percentual.toFixed(0)}% (${f.total})`,
-              tom: tomOtif(f.percentual),
-            }))}
-          />
-          <RankingCard
-            titulo="On Time por filial (transporte)"
-            itens={gerencial.onTimePorFilial.map((f) => ({
-              label: f.nome,
-              valor: f.percentual,
-              valorExibido: `${f.percentual.toFixed(0)}% (${f.total})`,
-              tom: tomOtif(f.percentual),
-            }))}
-          />
-          <RankingCard
-            titulo="In Full por filial (separação)"
-            itens={gerencial.inFullPorFilial.map((f) => ({
-              label: f.nome,
-              valor: f.percentual,
-              valorExibido: `${f.percentual.toFixed(0)}% (${f.total})`,
-              tom: tomOtif(f.percentual),
-            }))}
-          />
+          <div className="card">
+            <div className="card-header">
+              <h2>OTIF por filial</h2>
+            </div>
+            <MeterLista itens={metasOtifFilial} />
+          </div>
+          <div className="card">
+            <div className="card-header">
+              <h2>OTIF por rota</h2>
+            </div>
+            <MeterLista itens={metasOtifRota} />
+          </div>
+          <div className="card">
+            <div className="card-header">
+              <h2>On Time por filial (transporte)</h2>
+            </div>
+            <MeterLista itens={metasOnTimeFilial} />
+          </div>
+          <div className="card">
+            <div className="card-header">
+              <h2>In Full por filial (separação)</h2>
+            </div>
+            <MeterLista itens={metasInFullFilial} />
+          </div>
         </div>
 
         <SectionHeader icone={<IconAlertTriangle />} titulo="Atrasos" subtitulo="Onde o prazo está estourando, e por quê" />
