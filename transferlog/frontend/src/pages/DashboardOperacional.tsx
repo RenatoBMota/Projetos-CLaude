@@ -342,7 +342,12 @@ export function DashboardOperacional() {
             <RankingCard titulo="Atrasadas por origem" tomPadrao="danger" itens={gerencial.atrasadasPorOrigem.map((f) => ({ label: f.nome, valor: f.quantidade }))} />
             <RankingCard titulo="Atrasadas por destino" tomPadrao="danger" itens={gerencial.atrasadasPorDestino.map((f) => ({ label: f.nome, valor: f.quantidade }))} />
             <RankingCard titulo="Rotas críticas (mais atrasos)" tomPadrao="danger" itens={gerencial.heatmapRotasCriticas.map((f) => ({ label: f.rota, valor: f.quantidadeAtrasos }))} />
-            <RankingCard titulo="Atrasos por etapa (causa raiz)" tomPadrao="danger" itens={gerencial.atrasosPorEtapa.map((f) => ({ label: f.nome, valor: f.quantidade }))} />
+            <div className="card">
+              <div className="card-header">
+                <h2>Atrasos por etapa (causa raiz)</h2>
+              </div>
+              <BarraSegmentada itens={gerencial.atrasosPorEtapa.map((f) => ({ label: f.nome, valor: f.quantidade }))} />
+            </div>
           </div>
         )}
 
@@ -351,7 +356,12 @@ export function DashboardOperacional() {
           <SemDadosCard mensagem="Nenhuma divergência no período." />
         ) : (
           <div className="section-grid">
-            <RankingCard titulo="Filiais com mais divergências" tomPadrao="danger" itens={gerencial.rankingDivergenciasPorFilial.map((f) => ({ label: f.nome, valor: f.quantidade }))} />
+            <div className="card">
+              <div className="card-header">
+                <h2>Filiais com mais divergências</h2>
+              </div>
+              <BarraSegmentada itens={gerencial.rankingDivergenciasPorFilial.map((f) => ({ label: f.nome, valor: f.quantidade }))} />
+            </div>
             <RankingCard titulo="Produtos mais divergentes" tomPadrao="danger" itens={gerencial.rankingProdutosMaisDivergentes.map((f) => ({ label: f.produto, valor: f.quantidade }))} />
           </div>
         )}
