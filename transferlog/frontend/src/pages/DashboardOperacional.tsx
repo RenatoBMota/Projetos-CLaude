@@ -291,26 +291,29 @@ export function DashboardOperacional() {
           </div>
         </div>
 
-        <HeroOtif otif={gerencial.otifGeralPercentual} titulo="OTIF geral do período" subtitulo="Pedido entregue completo (In Full) e no prazo (On Time) — meta 90%" />
-
-        <SectionHeader icone={<IconBox />} titulo="Operação agora" subtitulo="Situação ao vivo, independente do período selecionado" />
-        <div className="kpi-row">
-          <KpiTile icone={<IconClock />} tom="accent" valor={totais.aguardandoSeparacao} label="Aguardando separação" />
-          <KpiTile icone={<IconBox />} tom="accent" valor={totais.carregadas} label="Carregadas" />
-          <KpiTile icone={<IconTruck />} tom="accent" valor={totais.emTransito} label="Em trânsito" />
-          <KpiTile icone={<IconClipboardCheck />} tom="accent" valor={totais.aguardandoConferencia} label="Aguardando conferência" />
-          <KpiTile
-            icone={<IconAlertTriangle />}
-            tom={totais.comDivergencia > 0 ? "danger" : "ok"}
-            valor={totais.comDivergencia}
-            label="Com divergência"
-          />
-        </div>
-        <div className="card">
-          <div className="card-header">
-            <h2>OTIF por filial (operação atual)</h2>
+        <div className="painel-topo">
+          <HeroOtif otif={gerencial.otifGeralPercentual} titulo="OTIF geral do período" subtitulo="Pedido entregue completo (In Full) e no prazo (On Time) — meta 90%" />
+          <div>
+            <SectionHeader icone={<IconBox />} titulo="Operação agora" subtitulo="Situação ao vivo, independente do período selecionado" />
+            <div className="kpi-row">
+              <KpiTile icone={<IconClock />} tom="accent" valor={totais.aguardandoSeparacao} label="Aguardando separação" />
+              <KpiTile icone={<IconBox />} tom="accent" valor={totais.carregadas} label="Carregadas" />
+              <KpiTile icone={<IconTruck />} tom="accent" valor={totais.emTransito} label="Em trânsito" />
+              <KpiTile icone={<IconClipboardCheck />} tom="accent" valor={totais.aguardandoConferencia} label="Aguardando conferência" />
+              <KpiTile
+                icone={<IconAlertTriangle />}
+                tom={totais.comDivergencia > 0 ? "danger" : "ok"}
+                valor={totais.comDivergencia}
+                label="Com divergência"
+              />
+            </div>
+            <div className="card">
+              <div className="card-header">
+                <h2>OTIF por filial (operação atual)</h2>
+              </div>
+              <BarraHorizontal itens={barrasOtifFilial} vazio="Nenhuma unidade cadastrada ainda." />
+            </div>
           </div>
-          <BarraHorizontal itens={barrasOtifFilial} vazio="Nenhuma unidade cadastrada ainda." />
         </div>
 
         <div className="kpi-row">
