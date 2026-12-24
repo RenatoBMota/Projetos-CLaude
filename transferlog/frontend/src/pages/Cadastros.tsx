@@ -132,8 +132,10 @@ function BaseEstoque() {
     <div className="card">
       <h2>Base de estoque (código → descrição)</h2>
       <p style={{ color: "var(--text-muted)", marginTop: -4 }}>
-        Usada para completar a descrição ao importar o CSV do pedido (que só traz código e quantidade). Cada
-        importação substitui a base inteira pelo arquivo enviado.
+        Usada para completar a descrição ao importar o pedido (que só traz código e quantidade). Cada importação
+        substitui a base inteira pelo arquivo enviado. CSV: sem cabeçalho, só <strong>Código</strong> e{" "}
+        <strong>Descrição</strong>. Excel: com cabeçalho <strong>Código</strong> e <strong>Descrição</strong> (em
+        qualquer ordem).
       </p>
 
       <div className="form-row" style={{ alignItems: "center" }}>
@@ -158,11 +160,11 @@ function BaseEstoque() {
       )}
 
       <div className="field" style={{ maxWidth: 420 }}>
-        <label>Arquivo CSV (sem cabeçalho: 1ª coluna = código, 2ª = descrição)</label>
+        <label>Arquivo CSV ou Excel (.xlsx)</label>
         <input
           ref={inputRef}
           type="file"
-          accept=".csv"
+          accept=".csv,.xlsx"
           disabled={enviando}
           onChange={(e) => {
             const file = e.target.files?.[0] ?? null;

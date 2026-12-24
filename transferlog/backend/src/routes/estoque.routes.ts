@@ -11,11 +11,17 @@ const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 10 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
-    const permitido = file.originalname.toLowerCase().endsWith(".csv");
+    const nome = file.originalname.toLowerCase();
+    const permitido =
+      nome.endsWith(".csv") ||
+      nome.endsWith(".xlsx") ||
+      file.mimetype === "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" ||
+      file.mimetype === "application/vnd.ms-excel" ||
+      file.mimetype === "text/csv";
     if (permitido) {
       cb(null, true);
     } else {
-      cb(new Error("Somente arquivos CSV (.csv) são aceitos"));
+      cb(new Error("Somente arquivos CSV (.csv) ou Excel (.xlsx) são aceitos"));
     }
   },
 });

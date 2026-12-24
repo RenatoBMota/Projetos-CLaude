@@ -10,7 +10,13 @@ import {
 } from "@prisma/client";
 import { prisma } from "../prisma";
 import { nomeUnidade } from "./unidadeService";
-import { parseCsvLinhas } from "./csvUtil";
+import {
+  normalizarCabecalho,
+  parseCsvLinhas,
+  SINONIMOS_CODIGO,
+  SINONIMOS_DESCRICAO,
+  SINONIMOS_QUANTIDADE,
+} from "./csvUtil";
 import { buscarDescricoes } from "./produtoCatalogoService";
 
 const STATUS_PROTOCOLO_ABERTO: StatusProtocolo[] = [
@@ -146,18 +152,6 @@ export interface PreviaImportacao {
   erros: string[];
   avisos: string[];
 }
-
-function normalizarCabecalho(valor: unknown): string {
-  return String(valor ?? "")
-    .trim()
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "");
-}
-
-const SINONIMOS_CODIGO = ["codigo", "codigo interno", "cod", "sku"];
-const SINONIMOS_DESCRICAO = ["descricao", "produto", "descricao do produto"];
-const SINONIMOS_QUANTIDADE = ["quantidade", "qtd", "qtde", "quantidade solicitada"];
 
 /**
  * Lê a planilha e aponta inconsistências (seção 2.2 do roadmap) sem persistir nada.

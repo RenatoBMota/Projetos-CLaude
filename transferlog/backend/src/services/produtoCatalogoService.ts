@@ -1,51 +1,116 @@
+import ExcelJS from "exceljs";
 import { prisma } from "../prisma";
-import { parseCsvLinhas } from "./csvUtil";
+import { normalizarCabecalho, parseCsvLinhas, SINONIMOS_CODIGO, SINONIMOS_DESCRICAO } from "./csvUtil";
 
 export interface ResultadoImportacaoEstoque {
   totalCodigos: number;
   erros: string[];
 }
 
-/**
- * Substitui a base de produtos inteira pelo conteúdo do arquivo (A = código,
- * B = descrição, só duas colunas) — mantém o banco sempre igual ao último arquivo enviado.
- */
-export async function substituirCatalogoProdutos(
-  buffer: Buffer,
-  nomeArquivo: string,
-  usuarioId: string,
-): Promise<ResultadoImportacaoEstoque> {
-  const linhasArquivo = parseCsvLinhas(buffer);
+interface ProdutoLinha {
+  codigoInterno: string;
+  descricao: string;
+}
+
+function validarLinhas(
+  linhas: { numeroLinha: number; codigoInterno: string; descricao: string }[],
+): { produtos: ProdutoLinha[]; erros: string[] } {
   const erros: string[] = [];
   const codigosVistos = new Map<string, number>();
-  const produtos: { codigoInterno: string; descricao: string }[] = [];
+  const produtos: ProdutoLinha[] = [];
 
-  linhasArquivo.forEach((campos, indice) => {
-    const numeroLinha = indice + 1;
-    const codigoInterno = campos[0] ?? "";
-    const descricao = campos[1] ?? "";
-
+  for (const { numeroLinha, codigoInterno, descricao } of linhas) {
     if (!codigoInterno) {
       erros.push(`Linha ${numeroLinha}: código vazio.`);
-      return;
+      continue;
     }
     if (!descricao) {
       erros.push(`Linha ${numeroLinha}: descrição vazia para o código "${codigoInterno}".`);
-      return;
+      continue;
     }
     const chave = codigoInterno.toLowerCase();
     if (codigosVistos.has(chave)) {
       erros.push(
         `Linha ${numeroLinha}: código "${codigoInterno}" duplicado (já aparece na linha ${codigosVistos.get(chave)}).`,
       );
-      return;
+      continue;
     }
     codigosVistos.set(chave, numeroLinha);
     produtos.push({ codigoInterno, descricao });
+  }
+
+  return { produtos, erros };
+}
+
+/** CSV sem cabeçalho: 1ª coluna = código, 2ª = descrição. */
+function lerProdutosCsv(buffer: Buffer): { produtos: ProdutoLinha[]; erros: string[] } {
+  const linhasArquivo = parseCsvLinhas(buffer);
+  return validarLinhas(
+    linhasArquivo.map((campos, indice) => ({
+      numeroLinha: indice + 1,
+      codigoInterno: campos[0] ?? "",
+      descricao: campos[1] ?? "",
+    })),
+  );
+}
+
+/** Excel com cabeçalho: colunas Código e Descrição (em qualquer ordem). */
+async function lerProdutosXlsx(buffer: Buffer): Promise<{ produtos: ProdutoLinha[]; erros: string[] }> {
+  const workbook = new ExcelJS.Workbook();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  await workbook.xlsx.load(buffer as any);
+  const planilha = workbook.worksheets[0];
+  if (!planilha) {
+    return { produtos: [], erros: ["A planilha está vazia."] };
+  }
+
+  const headerRow = planilha.getRow(1);
+  let colCodigo = -1;
+  let colDescricao = -1;
+  headerRow.eachCell((cell, colNumber) => {
+    const normalizado = normalizarCabecalho(cell.value);
+    if (SINONIMOS_CODIGO.includes(normalizado)) colCodigo = colNumber;
+    else if (SINONIMOS_DESCRICAO.includes(normalizado)) colDescricao = colNumber;
   });
 
+  if (colCodigo === -1 || colDescricao === -1) {
+    return {
+      produtos: [],
+      erros: ["Não foi possível identificar as colunas da planilha. Use os cabeçalhos: Código e Descrição."],
+    };
+  }
+
+  const linhas: { numeroLinha: number; codigoInterno: string; descricao: string }[] = [];
+  for (let numeroLinha = 2; numeroLinha <= planilha.rowCount; numeroLinha++) {
+    const row = planilha.getRow(numeroLinha);
+    const codigoBruto = row.getCell(colCodigo).value;
+    const descricaoBruta = row.getCell(colDescricao).value;
+    if (codigoBruto == null && descricaoBruta == null) continue;
+    linhas.push({
+      numeroLinha,
+      codigoInterno: String(codigoBruto ?? "").trim(),
+      descricao: String(descricaoBruta ?? "").trim(),
+    });
+  }
+
+  return validarLinhas(linhas);
+}
+
+/**
+ * Substitui a base de produtos inteira pelo conteúdo do arquivo (CSV sem cabeçalho:
+ * código, descrição; ou Excel com cabeçalho Código/Descrição) — mantém o banco sempre
+ * igual ao último arquivo enviado.
+ */
+export async function substituirCatalogoProdutos(
+  buffer: Buffer,
+  nomeArquivo: string,
+  usuarioId: string,
+): Promise<ResultadoImportacaoEstoque> {
+  const ehXlsx = nomeArquivo.toLowerCase().endsWith(".xlsx");
+  const { produtos, erros } = ehXlsx ? await lerProdutosXlsx(buffer) : lerProdutosCsv(buffer);
+
   if (produtos.length === 0) {
-    throw new Error("Nenhum produto válido encontrado no arquivo.");
+    throw new Error(erros[0] ?? "Nenhum produto válido encontrado no arquivo.");
   }
 
   await prisma.$transaction([
