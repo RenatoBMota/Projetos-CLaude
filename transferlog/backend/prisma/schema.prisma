@@ -132,6 +132,7 @@ model Usuario {
   protocoloImportacoes  ProtocoloImportacao[]
   protocoloRecebimentos ProtocoloRecebimento[]
   protocoloHistorico    ProtocoloHistorico[]
+  estoqueImportacoes    EstoqueImportacao[]
   createdAt             DateTime          @default(now())
 }
 
@@ -394,4 +395,27 @@ model ProtocoloHistorico {
 
   @@index([protocoloId])
   @@index([protocoloItemId])
+}
+
+// Base de produtos (código → descrição) usada para completar a descrição na
+// importação de protocolo por CSV (que só traz código e quantidade). Cada
+// importação substitui o conteúdo anterior por inteiro.
+model ProdutoCatalogo {
+  id            String   @id @default(cuid())
+  codigoInterno String   @unique
+  descricao     String
+  createdAt     DateTime @default(now())
+}
+
+// Histórico de cada substituição da base de produtos — mantém rastro de quem
+// importou, quando e quantos códigos vieram naquele arquivo.
+model EstoqueImportacao {
+  id           String   @id @default(cuid())
+  nomeArquivo  String
+  totalCodigos Int
+
+  usuarioId String
+  usuario   Usuario @relation(fields: [usuarioId], references: [id])
+
+  createdAt DateTime @default(now())
 }

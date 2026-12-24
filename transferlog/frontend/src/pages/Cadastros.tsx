@@ -1,6 +1,14 @@
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../api/client";
-import { nomeUnidade, type Perfil, type Transportadora, type Unidade, type UsuarioListado } from "../api/types";
+import {
+  nomeUnidade,
+  type Perfil,
+  type ResultadoImportacaoEstoque,
+  type StatusCatalogoProdutos,
+  type Transportadora,
+  type Unidade,
+  type UsuarioListado,
+} from "../api/types";
 import { Button } from "../components/Button";
 import { useConfirm } from "../context/ConfirmContext";
 import { useToast } from "../context/ToastContext";
@@ -70,6 +78,99 @@ export function Cadastros() {
       <ListaTransportadoras transportadoras={transportadoras} onAtualizado={carregar} onErro={tratarErro} />
       <NovoUsuario unidades={unidades} onCriado={carregar} onErro={tratarErroSimples} />
       <ListaUsuarios usuarios={usuarios} unidades={unidades} onAtualizado={carregar} onErro={tratarErro} />
+      <BaseEstoque />
+    </div>
+  );
+}
+
+// ---------- Base de estoque (código → descrição) ----------
+
+function BaseEstoque() {
+  const { mostrarToast } = useToast();
+  const { confirm } = useConfirm();
+  const [status, setStatus] = useState<StatusCatalogoProdutos | null>(null);
+  const [enviando, setEnviando] = useState(false);
+  const [erros, setErros] = useState<string[]>([]);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  function carregarStatus() {
+    api.get<StatusCatalogoProdutos>("/estoque/status").then(setStatus).catch(() => {});
+  }
+
+  useEffect(() => {
+    carregarStatus();
+  }, []);
+
+  async function importar(file: File) {
+    const ok = await confirm({
+      mensagem: `Importar "${file.name}" vai substituir toda a base de produtos atual. Continuar?`,
+      tom: "danger",
+      textoConfirmar: "Substituir",
+    });
+    if (!ok) {
+      if (inputRef.current) inputRef.current.value = "";
+      return;
+    }
+    setEnviando(true);
+    setErros([]);
+    try {
+      const formData = new FormData();
+      formData.append("arquivo", file);
+      const resultado = await api.upload<ResultadoImportacaoEstoque>("/estoque/importar", formData);
+      setErros(resultado.erros);
+      mostrarToast(`Base de produtos atualizada: ${resultado.totalCodigos} código(s) carregado(s).`);
+      carregarStatus();
+    } catch (err) {
+      mostrarToast(err instanceof ApiError ? err.message : "Erro ao importar base de estoque", "erro");
+    } finally {
+      setEnviando(false);
+      if (inputRef.current) inputRef.current.value = "";
+    }
+  }
+
+  return (
+    <div className="card">
+      <h2>Base de estoque (código → descrição)</h2>
+      <p style={{ color: "var(--text-muted)", marginTop: -4 }}>
+        Usada para completar a descrição ao importar o CSV do pedido (que só traz código e quantidade). Cada
+        importação substitui a base inteira pelo arquivo enviado.
+      </p>
+
+      <div className="form-row" style={{ alignItems: "center" }}>
+        <div className="field"><label>Produtos cadastrados</label><strong>{status?.totalProdutos ?? "—"}</strong></div>
+        <div className="field">
+          <label>Última importação</label>
+          <strong>
+            {status?.ultimaImportacao
+              ? `${status.ultimaImportacao.nomeArquivo} — ${status.ultimaImportacao.totalCodigos} código(s) — ${status.ultimaImportacao.usuarioNome} em ${new Date(status.ultimaImportacao.createdAt).toLocaleString("pt-BR")}`
+              : "Nenhuma importação ainda"}
+          </strong>
+        </div>
+      </div>
+
+      {erros.length > 0 && (
+        <div className="error-box">
+          <strong>{erros.length} linha(s) ignorada(s) na última importação:</strong>
+          <ul style={{ margin: "8px 0 0", paddingLeft: 20 }}>
+            {erros.map((e, i) => (<li key={i}>{e}</li>))}
+          </ul>
+        </div>
+      )}
+
+      <div className="field" style={{ maxWidth: 420 }}>
+        <label>Arquivo CSV (sem cabeçalho: 1ª coluna ignorada, 2ª = código, 3ª = descrição)</label>
+        <input
+          ref={inputRef}
+          type="file"
+          accept=".csv"
+          disabled={enviando}
+          onChange={(e) => {
+            const file = e.target.files?.[0] ?? null;
+            if (file) importar(file);
+          }}
+        />
+      </div>
+      {enviando && <p style={{ color: "var(--text-muted)" }}>Importando...</p>}
     </div>
   );
 }

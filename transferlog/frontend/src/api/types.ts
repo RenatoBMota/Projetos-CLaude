@@ -245,8 +245,19 @@ export interface PreviaImportacaoProtocolo {
   totalLinhas: number;
   quantidadeTotalSolicitada: number;
   erros: string[];
+  avisos: string[];
   arquivoPath: string;
   arquivoNomeOriginal: string;
+}
+
+export interface StatusCatalogoProdutos {
+  totalProdutos: number;
+  ultimaImportacao: { nomeArquivo: string; totalCodigos: number; usuarioNome: string; createdAt: string } | null;
+}
+
+export interface ResultadoImportacaoEstoque {
+  totalCodigos: number;
+  erros: string[];
 }
 
 export interface BacklogRota {

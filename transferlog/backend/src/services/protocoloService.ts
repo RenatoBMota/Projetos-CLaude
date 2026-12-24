@@ -10,6 +10,8 @@ import {
 } from "@prisma/client";
 import { prisma } from "../prisma";
 import { nomeUnidade } from "./unidadeService";
+import { parseCsvLinhas } from "./csvUtil";
+import { buscarDescricoes } from "./produtoCatalogoService";
 
 const STATUS_PROTOCOLO_ABERTO: StatusProtocolo[] = [
   StatusProtocolo.IMPORTADO,
@@ -142,6 +144,7 @@ export interface PreviaImportacao {
   totalLinhas: number;
   quantidadeTotalSolicitada: number;
   erros: string[];
+  avisos: string[];
 }
 
 function normalizarCabecalho(valor: unknown): string {
@@ -171,7 +174,7 @@ export async function montarPreviaImportacaoExcel(buffer: Buffer): Promise<Previ
   await workbook.xlsx.load(buffer as any);
   const planilha = workbook.worksheets[0];
   if (!planilha) {
-    return { linhas: [], totalLinhas: 0, quantidadeTotalSolicitada: 0, erros: ["A planilha está vazia."] };
+    return { linhas: [], totalLinhas: 0, quantidadeTotalSolicitada: 0, erros: ["A planilha está vazia."], avisos: [] };
   }
 
   const headerRow = planilha.getRow(1);
@@ -190,7 +193,7 @@ export async function montarPreviaImportacaoExcel(buffer: Buffer): Promise<Previ
     erros.push(
       "Não foi possível identificar as colunas da planilha. Use os cabeçalhos: Código, Descrição e Quantidade.",
     );
-    return { linhas: [], totalLinhas: 0, quantidadeTotalSolicitada: 0, erros };
+    return { linhas: [], totalLinhas: 0, quantidadeTotalSolicitada: 0, erros, avisos: [] };
   }
 
   const linhas: LinhaImportada[] = [];
@@ -243,6 +246,73 @@ export async function montarPreviaImportacaoExcel(buffer: Buffer): Promise<Previ
     totalLinhas: linhas.length,
     quantidadeTotalSolicitada: linhas.reduce((acc, l) => acc + l.quantidade, 0),
     erros,
+    avisos: [],
+  };
+}
+
+const SEM_DESCRICAO_CADASTRADA = "Sem descrição cadastrada";
+
+/**
+ * Lê o CSV do pedido (sem cabeçalho, separado por ";": 1ª coluna ignorada,
+ * 2ª = código, 3ª = quantidade) e completa a descrição buscando na base de
+ * estoque (ver produtoCatalogoService). Código não encontrado na base não
+ * bloqueia a linha — ela entra com descrição "Sem descrição cadastrada" e
+ * um aviso (diferente de erro: aviso não exclui a linha da importação).
+ */
+export async function montarPreviaImportacaoCsv(buffer: Buffer): Promise<PreviaImportacao> {
+  const linhasArquivo = parseCsvLinhas(buffer);
+  if (linhasArquivo.length === 0) {
+    return { linhas: [], totalLinhas: 0, quantidadeTotalSolicitada: 0, erros: ["O arquivo está vazio."], avisos: [] };
+  }
+
+  const erros: string[] = [];
+  const codigosVistos = new Map<string, number>();
+  const pendentes: { linha: number; codigoInterno: string; quantidade: number }[] = [];
+
+  linhasArquivo.forEach((campos, indice) => {
+    const numeroLinha = indice + 1;
+    const codigoInterno = campos[1] ?? "";
+    const quantidade = Number(campos[2]);
+
+    if (!codigoInterno) {
+      erros.push(`Linha ${numeroLinha}: código do produto vazio.`);
+      return;
+    }
+    if (!Number.isFinite(quantidade) || !Number.isInteger(quantidade) || quantidade <= 0) {
+      erros.push(`Linha ${numeroLinha}: quantidade inválida para o produto "${codigoInterno}".`);
+      return;
+    }
+    const chave = codigoInterno.toLowerCase();
+    if (codigosVistos.has(chave)) {
+      erros.push(
+        `Linha ${numeroLinha}: produto "${codigoInterno}" duplicado (já aparece na linha ${codigosVistos.get(chave)}).`,
+      );
+      return;
+    }
+    codigosVistos.set(chave, numeroLinha);
+    pendentes.push({ linha: numeroLinha, codigoInterno, quantidade });
+  });
+
+  const descricoes = await buscarDescricoes(pendentes.map((p) => p.codigoInterno));
+  const avisos: string[] = [];
+  const linhas: LinhaImportada[] = pendentes.map((p) => {
+    const descricao = descricoes.get(p.codigoInterno);
+    if (descricao == null) {
+      avisos.push(`Linha ${p.linha}: código "${p.codigoInterno}" não encontrado na base de estoque.`);
+    }
+    return { linha: p.linha, codigoInterno: p.codigoInterno, descricao: descricao ?? SEM_DESCRICAO_CADASTRADA, quantidade: p.quantidade };
+  });
+
+  if (linhas.length === 0 && erros.length === 0) {
+    erros.push("Nenhuma linha de produto encontrada no arquivo.");
+  }
+
+  return {
+    linhas,
+    totalLinhas: linhas.length,
+    quantidadeTotalSolicitada: linhas.reduce((acc, l) => acc + l.quantidade, 0),
+    erros,
+    avisos,
   };
 }
 

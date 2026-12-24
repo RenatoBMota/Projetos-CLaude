@@ -135,6 +135,15 @@ export function ImportacaoProtocolo() {
           </div>
         )}
 
+        {previa.avisos && previa.avisos.length > 0 && (
+          <div className="warning-box">
+            <strong>{previa.avisos.length} aviso(s) — essas linhas foram importadas mesmo assim:</strong>
+            <ul style={{ margin: "8px 0 0", paddingLeft: 20 }}>
+              {previa.avisos.map((a, i) => (<li key={i}>{a}</li>))}
+            </ul>
+          </div>
+        )}
+
         <div className="card">
           <h2>Produtos</h2>
           <table>
@@ -183,11 +192,11 @@ export function ImportacaoProtocolo() {
         onDragLeave={() => setDragOver(false)}
         onDrop={onDrop}
       >
-        <p>Arraste a planilha Excel (.xlsx) aqui</p>
+        <p>Arraste a planilha Excel (.xlsx) ou o CSV do pedido (.csv) aqui</p>
         <p style={{ margin: "12px 0" }}>ou</p>
         <input
           type="file"
-          accept=".xlsx"
+          accept=".xlsx,.csv"
           onChange={(e) => {
             const file = e.target.files?.[0] ?? null;
             setArquivo(file);
@@ -197,7 +206,9 @@ export function ImportacaoProtocolo() {
         {arquivo && <p style={{ marginTop: 12 }}>{arquivo.name}</p>}
       </div>
       <p style={{ marginTop: 12, color: "var(--text-muted)" }}>
-        A planilha deve ter as colunas <strong>Código</strong>, <strong>Descrição</strong> e <strong>Quantidade</strong>.
+        A planilha Excel deve ter as colunas <strong>Código</strong>, <strong>Descrição</strong> e <strong>Quantidade</strong>.
+        O CSV do pedido (sem cabeçalho, separado por ";") usa a 2ª coluna como <strong>Código</strong> e a 3ª como{" "}
+        <strong>Quantidade</strong> — a descrição é buscada na base de estoque cadastrada em Cadastros.
       </p>
       {carregando && <p style={{ marginTop: 12 }}>Lendo planilha...</p>}
     </div>

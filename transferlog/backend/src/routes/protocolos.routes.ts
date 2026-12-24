@@ -13,6 +13,7 @@ import {
   criarProtocolo,
   liberarTodosItens,
   listarProtocolosAbertosPedido,
+  montarPreviaImportacaoCsv,
   montarPreviaImportacaoExcel,
   obterBacklogProtocolos,
 } from "../services/protocoloService";
@@ -28,14 +29,17 @@ const upload = multer({
   }),
   limits: { fileSize: 10 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
+    const nome = file.originalname.toLowerCase();
     const permitido =
       file.mimetype === "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" ||
       file.mimetype === "application/vnd.ms-excel" ||
-      file.originalname.toLowerCase().endsWith(".xlsx");
+      file.mimetype === "text/csv" ||
+      nome.endsWith(".xlsx") ||
+      nome.endsWith(".csv");
     if (permitido) {
       cb(null, true);
     } else {
-      cb(new Error("Somente planilhas Excel (.xlsx) são aceitas"));
+      cb(new Error("Somente planilhas Excel (.xlsx) ou CSV (.csv) são aceitas"));
     }
   },
 });
@@ -51,7 +55,8 @@ protocolosRouter.post(
     }
     try {
       const buffer = await fs.readFile(req.file.path);
-      const previa = await montarPreviaImportacaoExcel(buffer);
+      const ehCsv = req.file.originalname.toLowerCase().endsWith(".csv");
+      const previa = ehCsv ? await montarPreviaImportacaoCsv(buffer) : await montarPreviaImportacaoExcel(buffer);
       res.json({ ...previa, arquivoPath: req.file.path, arquivoNomeOriginal: req.file.originalname });
     } catch (err) {
       res.status(422).json({ error: (err as Error).message });
