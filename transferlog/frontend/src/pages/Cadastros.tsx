@@ -158,7 +158,7 @@ function BaseEstoque() {
       )}
 
       <div className="field" style={{ maxWidth: 420 }}>
-        <label>Arquivo CSV (sem cabeçalho: 1ª coluna ignorada, 2ª = código, 3ª = descrição)</label>
+        <label>Arquivo CSV (sem cabeçalho: 1ª coluna = código, 2ª = descrição)</label>
         <input
           ref={inputRef}
           type="file"

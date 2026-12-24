@@ -7,8 +7,8 @@ export interface ResultadoImportacaoEstoque {
 }
 
 /**
- * Substitui a base de produtos inteira pelo conteúdo do arquivo (coluna A ignorada,
- * B = código, C = descrição) — mantém o banco sempre igual ao último arquivo enviado.
+ * Substitui a base de produtos inteira pelo conteúdo do arquivo (A = código,
+ * B = descrição, só duas colunas) — mantém o banco sempre igual ao último arquivo enviado.
  */
 export async function substituirCatalogoProdutos(
   buffer: Buffer,
@@ -22,8 +22,8 @@ export async function substituirCatalogoProdutos(
 
   linhasArquivo.forEach((campos, indice) => {
     const numeroLinha = indice + 1;
-    const codigoInterno = campos[1] ?? "";
-    const descricao = campos[2] ?? "";
+    const codigoInterno = campos[0] ?? "";
+    const descricao = campos[1] ?? "";
 
     if (!codigoInterno) {
       erros.push(`Linha ${numeroLinha}: código vazio.`);
