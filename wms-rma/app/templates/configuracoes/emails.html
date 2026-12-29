@@ -10,9 +10,14 @@
     <h1><i class="fa-solid fa-envelope-open-text me-2 text-primary"></i>Destinatários de E-mail</h1>
     <p class="subtitle">Gerencie os destinatários que recebem alertas e notificações do sistema</p>
   </div>
-  <a href="{{ url_for('configuracoes.index') }}" class="btn btn-outline-secondary">
-    <i class="fa-solid fa-arrow-left me-1"></i>Voltar
-  </a>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('agendamentos.index') }}" class="btn btn-primary-custom">
+      <i class="fa-solid fa-clock me-1"></i>Agendamentos
+    </a>
+    <a href="{{ url_for('configuracoes.index') }}" class="btn btn-outline-secondary">
+      <i class="fa-solid fa-arrow-left me-1"></i>Voltar
+    </a>
+  </div>
 </div>
 
 <div class="row g-3">

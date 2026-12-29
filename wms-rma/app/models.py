@@ -332,6 +332,11 @@ RELATORIOS_DISPONIVEIS = [
     ('fornecedor', 'Relatório por Fornecedor'),
 ]
 
+DIAS_SEMANA = [
+    ('0', 'Dom'), ('1', 'Seg'), ('2', 'Ter'),
+    ('3', 'Qua'), ('4', 'Qui'), ('5', 'Sex'), ('6', 'Sáb'),
+]
+
 class EmailAlerta(db.Model):
     __tablename__ = 'emails_alerta'
     id        = db.Column(db.Integer, primary_key=True)
@@ -615,3 +620,21 @@ class PermissaoPerfil(db.Model):
                 for role in roles:
                     db.session.add(cls(blueprint=bp, role=role))
             db.session.commit()
+
+
+
+class AgendamentoRelatorio(db.Model):
+    __tablename__ = 'agendamentos_relatorio'
+    id           = db.Column(db.Integer, primary_key=True)
+    relatorio    = db.Column(db.String(50), nullable=False, unique=True)  # atraso, aging, diario, fornecedor
+    hora         = db.Column(db.String(5), default='08:00')   # HH:MM
+    dias_semana  = db.Column(db.String(20), default='1,2,3,4,5')  # CSV: 0=dom..6=sab
+    ativo        = db.Column(db.Boolean, default=False)
+    atualizado_em = db.Column(db.DateTime, default=datetime.utcnow)
+
+    def get_dias(self):
+        return [d for d in (self.dias_semana or '').split(',') if d]
+
+    def dias_label(self):
+        mapa = dict(DIAS_SEMANA)
+        return ', '.join(mapa.get(d, d) for d in self.get_dias())

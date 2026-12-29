@@ -1,0 +1,108 @@
+{% extends 'base.html' %}
+{% block title %}Agendamento de E-mails{% endblock %}
+{% block breadcrumb %}
+<li class="breadcrumb-item"><a href="{{ url_for('configuracoes.index') }}">Configurações</a></li>
+<li class="breadcrumb-item"><a href="{{ url_for('configuracoes.emails') }}">E-mails</a></li>
+<li class="breadcrumb-item active">Agendamentos</li>
+{% endblock %}
+{% block content %}
+<div class="page-header d-flex align-items-center justify-content-between">
+  <div>
+    <h1><i class="fa-solid fa-clock me-2 text-primary"></i>Agendamento de Relatórios</h1>
+    <p class="subtitle">Configure horário e dias de envio automático para cada relatório</p>
+  </div>
+  <a href="{{ url_for('configuracoes.emails') }}" class="btn btn-outline-secondary">
+    <i class="fa-solid fa-arrow-left me-1"></i>Voltar
+  </a>
+</div>
+
+<div class="row g-3">
+  {% for chave, label in relatorios %}
+  {% set ag = agendamentos.get(chave) %}
+  <div class="col-md-6">
+    <div class="form-card h-100">
+      <div class="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom">
+        <div>
+          <h6 class="fw-bold mb-0">
+            <i class="fa-solid fa-file-chart-column me-2 text-primary"></i>{{ label }}
+          </h6>
+          <small class="text-muted">
+            {% if ag and ag.ativo %}
+              <span class="badge bg-success">Ativo</span>
+              — {{ ag.hora }} nos dias {{ ag.dias_label() }}
+            {% else %}
+              <span class="badge bg-secondary">Inativo</span>
+            {% endif %}
+          </small>
+        </div>
+        {% if ag and ag.ativo %}
+        <form method="POST" action="{{ url_for('agendamentos.enviar_agora', relatorio=chave) }}">
+          <button type="submit" class="btn btn-sm btn-outline-primary"
+                  title="Enviar este relatório agora (teste)">
+            <i class="fa-solid fa-paper-plane me-1"></i>Enviar Agora
+          </button>
+        </form>
+        {% endif %}
+      </div>
+
+      <form method="POST" action="{{ url_for('agendamentos.salvar', relatorio=chave) }}">
+        <!-- Dias da semana -->
+        <div class="mb-3">
+          <label class="form-label fw-semibold">Dias da Semana</label>
+          <div class="d-flex gap-2 flex-wrap">
+            {% for valor, nome_dia in dias_semana %}
+            <div class="form-check form-check-inline">
+              <input type="checkbox" name="dias" value="{{ valor }}"
+                     class="form-check-input" id="dia-{{ chave }}-{{ valor }}"
+                     {% if ag and valor in ag.get_dias() %}checked{% endif %}>
+              <label class="form-check-label" for="dia-{{ chave }}-{{ valor }}">{{ nome_dia }}</label>
+            </div>
+            {% endfor %}
+          </div>
+          <div class="mt-1">
+            <button type="button" class="btn btn-link btn-sm p-0 text-muted"
+                    onclick="marcarDias('{{ chave }}', ['1','2','3','4','5'])">Seg–Sex</button>
+            &nbsp;|&nbsp;
+            <button type="button" class="btn btn-link btn-sm p-0 text-muted"
+                    onclick="marcarDias('{{ chave }}', ['0','1','2','3','4','5','6'])">Todos</button>
+            &nbsp;|&nbsp;
+            <button type="button" class="btn btn-link btn-sm p-0 text-muted"
+                    onclick="marcarDias('{{ chave }}', [])">Nenhum</button>
+          </div>
+        </div>
+
+        <!-- Horário -->
+        <div class="mb-3">
+          <label class="form-label fw-semibold">Horário de Envio</label>
+          <input type="time" name="hora" class="form-control" style="max-width:140px;"
+                 value="{{ ag.hora if ag else '08:00' }}" required>
+        </div>
+
+        <!-- Ativo -->
+        <div class="mb-3">
+          <div class="form-check form-switch">
+            <input type="checkbox" name="ativo" class="form-check-input"
+                   id="ativo-{{ chave }}" {% if ag and ag.ativo %}checked{% endif %}>
+            <label class="form-check-label" for="ativo-{{ chave }}">Envio automático ativo</label>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary-custom btn-sm">
+          <i class="fa-solid fa-save me-1"></i>Salvar
+        </button>
+      </form>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function marcarDias(chave, valores) {
+  document.querySelectorAll(`input[id^="dia-${chave}-"]`).forEach(cb => {
+    cb.checked = valores.includes(cb.value);
+  });
+}
+</script>
+{% endblock %}

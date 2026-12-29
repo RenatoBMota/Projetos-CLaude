@@ -15,4 +15,4 @@ RUN mkdir -p instance app/static/uploads
 
 EXPOSE 8000
 
-CMD ["gunicorn", "--preload", "--bind", "0.0.0.0:8000", "--workers", "2", "--timeout", "120", "wsgi:app"]
+CMD ["gunicorn", "--bind", "0.0.0.0:8000", "--workers", "1", "--timeout", "120", "wsgi:app"]

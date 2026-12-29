@@ -53,6 +53,7 @@ def create_app():
     from app.routes.configuracoes import bp as config_bp
     from app.routes.lote          import bp as lote_bp
     from app.routes.auditoria     import bp as auditoria_bp
+    from app.routes.agendamentos  import bp as agendamentos_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(dashboard_bp)
@@ -67,6 +68,7 @@ def create_app():
     app.register_blueprint(config_bp)
     app.register_blueprint(lote_bp)
     app.register_blueprint(auditoria_bp)
+    app.register_blueprint(agendamentos_bp)
 
     # ── Força troca de senha provisória antes de qualquer outra tela ─────────────
     @app.before_request
@@ -149,9 +151,14 @@ def create_app():
         db.create_all()
         _migrar_colunas_novas()
         _liberar_enderecos_finalizados()
+        _seed_agendamentos()
         from app.seed import seed_banco, seed_armazem
         seed_banco()
         seed_armazem()
+
+    # ── Scheduler de e-mails ──────────────────────────────────────────────────
+    from app.scheduler import iniciar_scheduler
+    iniciar_scheduler(app)
 
     return app
 
@@ -173,6 +180,16 @@ def _liberar_enderecos_finalizados():
             db.session.commit()
     except Exception:
         db.session.rollback()
+
+
+def _seed_agendamentos():
+    """Garante que todos os tipos de relatório tenham um registro de agendamento."""
+    from app.models import AgendamentoRelatorio, RELATORIOS_DISPONIVEIS
+    for chave, _ in RELATORIOS_DISPONIVEIS:
+        if not AgendamentoRelatorio.query.filter_by(relatorio=chave).first():
+            db.session.add(AgendamentoRelatorio(relatorio=chave, hora='08:00',
+                                                dias_semana='1,2,3,4,5', ativo=False))
+    db.session.commit()
 
 
 def _migrar_colunas_novas():
