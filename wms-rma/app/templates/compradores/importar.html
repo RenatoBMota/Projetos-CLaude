@@ -1,0 +1,106 @@
+{% extends 'base.html' %}
+{% block title %}Importar Compradores{% endblock %}
+{% block breadcrumb %}
+<li class="breadcrumb-item"><a href="{{ url_for('dashboard.index') }}">Início</a></li>
+<li class="breadcrumb-item"><a href="{{ url_for('compradores.index') }}">Compradores</a></li>
+<li class="breadcrumb-item active">Importar Excel</li>
+{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1><i class="fa-solid fa-file-excel me-2 text-success"></i>Importar Compradores via Excel</h1>
+  <p class="subtitle">Importe compradores e vínculos com fornecedores a partir de uma planilha</p>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="form-card">
+      <h6 class="fw-bold mb-3">
+        <i class="fa-solid fa-upload me-2 text-primary"></i>Enviar Arquivo
+      </h6>
+      <form method="POST" enctype="multipart/form-data">
+        <div class="mb-4">
+          <label class="form-label fw-semibold">Arquivo Excel (.xlsx)</label>
+          <input type="file" name="arquivo" class="form-control" accept=".xlsx" required>
+        </div>
+        <button type="submit" class="btn btn-primary-custom">
+          <i class="fa-solid fa-file-import me-1"></i>Importar
+        </button>
+      </form>
+    </div>
+
+    <div class="form-card mt-3">
+      <h6 class="fw-bold mb-3">
+        <i class="fa-solid fa-circle-info me-2 text-info"></i>Formato Esperado
+      </h6>
+      <p class="small text-muted mb-2">O arquivo deve ter as seguintes colunas (a partir da linha 2):</p>
+      <table class="table table-sm table-bordered small">
+        <thead class="table-light">
+          <tr>
+            <th>Coluna</th>
+            <th>Conteúdo</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>A</td><td>Código do Fornecedor</td></tr>
+          <tr><td>B</td><td>Nome do Fornecedor</td></tr>
+          <tr><td>C</td><td>CNPJ/CPF</td></tr>
+          <tr><td>D</td><td>Nome Fantasia</td></tr>
+          <tr><td><strong>E</strong></td><td><strong>Código do Comprador (inteiro)</strong></td></tr>
+          <tr><td><strong>F</strong></td><td><strong>Nome do Comprador</strong></td></tr>
+        </tbody>
+      </table>
+      <p class="small text-muted mt-2 mb-0">
+        O sistema irá criar compradores que ainda não existirem e vincular automaticamente
+        os fornecedores encontrados pelo nome.
+      </p>
+    </div>
+  </div>
+
+  {% if resultado %}
+  <div class="col-lg-6">
+    <div class="table-card">
+      <h6 class="fw-bold mb-3">
+        <i class="fa-solid fa-check-circle me-2 text-success"></i>Resultado da Importação
+      </h6>
+      <div class="row g-3 mb-4">
+        <div class="col-6">
+          <div class="kpi-card">
+            <div class="kpi-label">Compradores Criados</div>
+            <div class="kpi-value text-success">{{ resultado.criados }}</div>
+          </div>
+        </div>
+        <div class="col-6">
+          <div class="kpi-card">
+            <div class="kpi-label">Vínculos Criados</div>
+            <div class="kpi-value text-primary">{{ resultado.vinculados }}</div>
+          </div>
+        </div>
+      </div>
+
+      {% if resultado.nao_encontrados %}
+      <div class="alert alert-warning">
+        <h6 class="fw-bold mb-2">
+          <i class="fa-solid fa-triangle-exclamation me-1"></i>
+          {{ resultado.nao_encontrados|length }} fornecedor(es) não encontrado(s)
+        </h6>
+        <p class="small mb-2">Os seguintes fornecedores não foram encontrados pelo nome exato:</p>
+        <ul class="small mb-0" style="max-height:200px;overflow-y:auto;">
+          {% for n in resultado.nao_encontrados|sort %}
+          <li>{{ n }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% else %}
+      <div class="alert alert-success">
+        <i class="fa-solid fa-check me-1"></i>Todos os fornecedores foram encontrados e vinculados.
+      </div>
+      {% endif %}
+
+      <a href="{{ url_for('compradores.index') }}" class="btn btn-primary-custom btn-sm mt-2">
+        <i class="fa-solid fa-list me-1"></i>Ver Compradores
+      </a>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

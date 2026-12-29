@@ -54,6 +54,7 @@ def create_app():
     from app.routes.lote          import bp as lote_bp
     from app.routes.auditoria     import bp as auditoria_bp
     from app.routes.agendamentos  import bp as agendamentos_bp
+    from app.routes.compradores   import bp as compradores_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(dashboard_bp)
@@ -69,6 +70,7 @@ def create_app():
     app.register_blueprint(lote_bp)
     app.register_blueprint(auditoria_bp)
     app.register_blueprint(agendamentos_bp)
+    app.register_blueprint(compradores_bp)
 
     # ── Força troca de senha provisória antes de qualquer outra tela ─────────────
     @app.before_request

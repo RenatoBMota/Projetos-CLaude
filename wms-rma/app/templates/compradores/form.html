@@ -1,0 +1,54 @@
+{% extends 'base.html' %}
+{% block title %}{{ 'Editar' if comprador else 'Novo' }} Comprador{% endblock %}
+{% block breadcrumb %}
+<li class="breadcrumb-item"><a href="{{ url_for('dashboard.index') }}">Início</a></li>
+<li class="breadcrumb-item"><a href="{{ url_for('compradores.index') }}">Compradores</a></li>
+<li class="breadcrumb-item active">{{ 'Editar' if comprador else 'Novo' }}</li>
+{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1>
+    <i class="fa-solid fa-user-tie me-2 text-primary"></i>
+    {{ 'Editar Comprador' if comprador else 'Novo Comprador' }}
+  </h1>
+</div>
+
+<div class="form-card" style="max-width:600px;">
+  <form method="POST">
+    <div class="mb-3">
+      <label class="form-label fw-semibold">Código</label>
+      <input type="number" name="codigo" class="form-control"
+             value="{{ comprador.codigo if comprador else '' }}"
+             placeholder="Ex: 101">
+      <div class="form-text">Código numérico único do comprador (opcional).</div>
+    </div>
+    <div class="mb-3">
+      <label class="form-label fw-semibold">Nome <span class="text-danger">*</span></label>
+      <input type="text" name="nome" class="form-control" required
+             value="{{ comprador.nome if comprador else '' }}"
+             placeholder="Nome completo do comprador">
+    </div>
+    <div class="mb-3">
+      <label class="form-label fw-semibold">E-mail</label>
+      <input type="email" name="email" class="form-control"
+             value="{{ comprador.email if comprador else '' }}"
+             placeholder="email@empresa.com.br">
+    </div>
+    <div class="mb-4">
+      <label class="form-label fw-semibold">Status</label>
+      <select name="ativo" class="form-select">
+        <option value="1" {% if not comprador or comprador.ativo %}selected{% endif %}>Ativo</option>
+        <option value="0" {% if comprador and not comprador.ativo %}selected{% endif %}>Inativo</option>
+      </select>
+    </div>
+    <div class="d-flex gap-2">
+      <button type="submit" class="btn btn-primary-custom">
+        <i class="fa-solid fa-floppy-disk me-1"></i>Salvar
+      </button>
+      <a href="{{ url_for('compradores.index') }}" class="btn btn-outline-secondary">
+        Cancelar
+      </a>
+    </div>
+  </form>
+</div>
+{% endblock %}

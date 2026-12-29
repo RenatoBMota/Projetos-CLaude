@@ -1,0 +1,199 @@
+{% extends 'base.html' %}
+{% block title %}Comprador — {{ comprador.nome }}{% endblock %}
+{% block breadcrumb %}
+<li class="breadcrumb-item"><a href="{{ url_for('dashboard.index') }}">Início</a></li>
+<li class="breadcrumb-item"><a href="{{ url_for('compradores.index') }}">Compradores</a></li>
+<li class="breadcrumb-item active">{{ comprador.nome }}</li>
+{% endblock %}
+{% block content %}
+<div class="page-header d-flex align-items-center justify-content-between flex-wrap gap-2">
+  <div>
+    <h1><i class="fa-solid fa-user-tie me-2 text-primary"></i>{{ comprador.nome }}</h1>
+    <p class="subtitle">
+      {% if comprador.codigo %}Código: {{ comprador.codigo }} · {% endif %}
+      {% if comprador.email %}<a href="mailto:{{ comprador.email }}">{{ comprador.email }}</a> · {% endif %}
+      {% if comprador.ativo %}
+      <span class="badge bg-success-subtle text-success border">Ativo</span>
+      {% else %}
+      <span class="badge bg-danger-subtle text-danger border">Inativo</span>
+      {% endif %}
+    </p>
+  </div>
+</div>
+
+<!-- KPIs -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3">
+    <div class="kpi-card">
+      <div class="kpi-label">RMAs em Aberto</div>
+      <div class="kpi-value text-warning">{{ em_aberto }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="kpi-card">
+      <div class="kpi-label">Em Atraso</div>
+      <div class="kpi-value text-danger">{{ em_atraso }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="kpi-card">
+      <div class="kpi-label">Valor Total RMAs</div>
+      <div class="kpi-value">{{ valor_total | moeda }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="kpi-card">
+      <div class="kpi-label">Fornecedores Vinculados</div>
+      <div class="kpi-value">{{ fcs|length }}</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <!-- Fornecedores vinculados -->
+  <div class="col-lg-7">
+    <div class="table-card">
+      <div class="d-flex align-items-center justify-content-between mb-3">
+        <h6 class="fw-bold mb-0">
+          <i class="fa-solid fa-truck me-2 text-primary"></i>Fornecedores Vinculados
+        </h6>
+      </div>
+      {% if fcs %}
+      <div class="table-responsive">
+        <table class="table table-hover mb-0">
+          <thead>
+            <tr>
+              <th>Fornecedor</th>
+              <th>CNPJ</th>
+              <th>RMAs</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for fc in fcs %}
+            <tr>
+              <td class="fw-semibold">{{ fc.fornecedor.nome }}</td>
+              <td class="font-monospace small">{{ fc.fornecedor.cnpj or '—' }}</td>
+              <td>
+                <span class="badge bg-light text-dark border">
+                  {{ rma_por_fornec.get(fc.fornecedor_id, 0) }}
+                </span>
+              </td>
+              <td>
+                <form method="POST"
+                      action="{{ url_for('compradores.desvincular', fc_id=fc.id) }}"
+                      onsubmit="return confirm('Remover vínculo?')">
+                  <button type="submit" class="btn btn-sm btn-outline-danger">
+                    <i class="fa-solid fa-link-slash"></i>
+                  </button>
+                </form>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="text-muted text-center py-3 mb-0">Nenhum fornecedor vinculado.</p>
+      {% endif %}
+
+      <!-- Vincular fornecedor -->
+      {% if nao_vinculados %}
+      <hr class="my-3">
+      <form method="POST" action="{{ url_for('compradores.vincular') }}" class="row g-2 align-items-end">
+        <input type="hidden" name="comprador_id" value="{{ comprador.id }}">
+        <div class="col">
+          <label class="form-label small fw-semibold">Vincular fornecedor</label>
+          <select name="fornecedor_id" class="form-select form-select-sm">
+            <option value="">Selecione...</option>
+            {% for f in nao_vinculados %}
+            <option value="{{ f.id }}">{{ f.nome }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-auto">
+          <button type="submit" class="btn btn-sm btn-primary-custom">
+            <i class="fa-solid fa-link me-1"></i>Vincular
+          </button>
+        </div>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Editar dados -->
+  <div class="col-lg-5">
+    <div class="form-card">
+      <h6 class="fw-bold mb-3">
+        <i class="fa-solid fa-pen me-2 text-primary"></i>Editar Dados
+      </h6>
+      <form method="POST" action="{{ url_for('compradores.editar', comp_id=comprador.id) }}">
+        <div class="mb-3">
+          <label class="form-label fw-semibold">Nome</label>
+          <input type="text" name="nome" class="form-control" required
+                 value="{{ comprador.nome }}">
+        </div>
+        <div class="mb-3">
+          <label class="form-label fw-semibold">E-mail</label>
+          <input type="email" name="email" class="form-control"
+                 value="{{ comprador.email or '' }}">
+        </div>
+        <div class="mb-3">
+          <label class="form-label fw-semibold">Status</label>
+          <select name="ativo" class="form-select">
+            <option value="1" {% if comprador.ativo %}selected{% endif %}>Ativo</option>
+            <option value="0" {% if not comprador.ativo %}selected{% endif %}>Inativo</option>
+          </select>
+        </div>
+        <button type="submit" class="btn btn-primary-custom btn-sm">
+          <i class="fa-solid fa-floppy-disk me-1"></i>Salvar
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- RMAs recentes -->
+{% if rmas_recentes %}
+<div class="table-card mt-4">
+  <h6 class="fw-bold mb-3">
+    <i class="fa-solid fa-rotate-left me-2 text-primary"></i>RMAs Recentes (últimos 20)
+  </h6>
+  <div class="table-responsive">
+    <table class="table table-hover mb-0">
+      <thead>
+        <tr>
+          <th>Número</th>
+          <th>Fornecedor</th>
+          <th>Estado</th>
+          <th>Recebido em</th>
+          <th>Valor</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rmas_recentes %}
+        <tr>
+          <td class="font-monospace fw-semibold">{{ r.numero }}</td>
+          <td>{{ r.fornecedor.nome if r.fornecedor else '—' }}</td>
+          <td>
+            <span class="badge bg-{{ r.estado_badge }}-subtle text-{{ r.estado_badge }} border">
+              {{ r.estado_label }}
+            </span>
+          </td>
+          <td class="small">{{ r.recebido_em | datahora }}</td>
+          <td>{{ (r.valor_total or 0) | moeda }}</td>
+          <td>
+            <a href="{{ url_for('rma.detalhe', rma_id=r.id) }}"
+               class="btn btn-sm btn-outline-secondary">
+              <i class="fa-solid fa-eye"></i>
+            </a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

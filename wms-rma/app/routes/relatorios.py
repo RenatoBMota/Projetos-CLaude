@@ -3,7 +3,7 @@ from flask_login import login_required
 from datetime import datetime, timedelta
 from sqlalchemy import func
 from app.extensions import db
-from app.models import RMA, EstadoRMA, Fornecedor, Produto, PrazoSLA, Usuario
+from app.models import RMA, EstadoRMA, Fornecedor, Produto, PrazoSLA, Usuario, Comprador, FornecedorComprador
 import io
 
 bp = Blueprint('relatorios', __name__, url_prefix='/relatorios')
@@ -46,6 +46,13 @@ def _aplicar_filtros(q):
         q = q.filter(RMA.loja_origem.ilike(f'%{loja_origem}%'))
         filtros['loja_origem'] = loja_origem
 
+    comprador_id = request.args.get('comprador_id', type=int) or \
+                   request.form.get('comprador_id', type=int)
+    if comprador_id:
+        q = q.join(FornecedorComprador, RMA.fornecedor_id == FornecedorComprador.fornecedor_id)\
+             .filter(FornecedorComprador.comprador_id == comprador_id)
+        filtros['comprador_id'] = comprador_id
+
     return q, filtros
 
 
@@ -60,6 +67,7 @@ def _get_departamentos():
 @login_required
 def index():
     fornecedores  = Fornecedor.query.filter_by(ativo=True).order_by(Fornecedor.nome).all()
+    compradores   = Comprador.query.filter_by(ativo=True).order_by(Comprador.nome).all()
     estados       = list(EstadoRMA.LABELS.items())
     departamentos = _get_departamentos()
 
@@ -91,6 +99,7 @@ def index():
 
     return render_template('relatorios/index.html',
         fornecedores=fornecedores,
+        compradores=compradores,
         estados=estados,
         departamentos=departamentos,
         filtros=filtros,

@@ -78,6 +78,17 @@
       </select>
     </div>
     <div class="col-md-2">
+      <label class="form-label">Comprador</label>
+      <select name="comprador_id" class="form-select">
+        <option value="">Todos</option>
+        {% for c in compradores %}
+        <option value="{{ c.id }}" {% if filtros.get('comprador_id')|string == c.id|string %}selected{% endif %}>
+          {{ c.nome }}
+        </option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
       <label class="form-label">Departamento</label>
       <select name="departamento" class="form-select">
         <option value="">Todos</option>

@@ -1,0 +1,131 @@
+{% extends 'base.html' %}
+{% block title %}Compradores{% endblock %}
+{% block breadcrumb %}
+<li class="breadcrumb-item"><a href="{{ url_for('dashboard.index') }}">Início</a></li>
+<li class="breadcrumb-item active">Compradores</li>
+{% endblock %}
+{% block content %}
+<div class="page-header d-flex align-items-center justify-content-between flex-wrap gap-2">
+  <div>
+    <h1><i class="fa-solid fa-user-tie me-2 text-primary"></i>Compradores</h1>
+    <p class="subtitle">{{ compradores|length }} comprador(es) cadastrado(s)</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('compradores.importar') }}" class="btn btn-outline-success">
+      <i class="fa-solid fa-file-excel me-1"></i>Importar Excel
+    </a>
+    <a href="{{ url_for('compradores.novo') }}" class="btn btn-primary-custom">
+      <i class="fa-solid fa-plus me-1"></i>Novo Comprador
+    </a>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3">
+    <div class="kpi-card">
+      <div class="kpi-label">Total Compradores</div>
+      <div class="kpi-value">{{ total_compradores }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="kpi-card">
+      <div class="kpi-label">Fornecedores Vinculados</div>
+      <div class="kpi-value">{{ total_vinculados }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="kpi-card">
+      <div class="kpi-label">RMAs em Aberto</div>
+      <div class="kpi-value text-warning">{{ total_rmas_abertos }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="kpi-card">
+      <div class="kpi-label">RMAs em Atraso</div>
+      <div class="kpi-value text-danger">{{ total_atrasos }}</div>
+    </div>
+  </div>
+</div>
+
+{% if not compradores %}
+<div class="table-card text-center py-5">
+  <i class="fa-solid fa-user-tie fa-3x text-muted mb-3"></i>
+  <h5 class="text-muted">Nenhum comprador cadastrado</h5>
+  <p class="text-muted small mb-4">Cadastre manualmente ou importe via planilha Excel.</p>
+  <div class="d-flex gap-2 justify-content-center">
+    <a href="{{ url_for('compradores.importar') }}" class="btn btn-outline-success">
+      <i class="fa-solid fa-file-excel me-1"></i>Importar Excel
+    </a>
+    <a href="{{ url_for('compradores.novo') }}" class="btn btn-primary-custom">
+      <i class="fa-solid fa-plus me-1"></i>Cadastrar Manualmente
+    </a>
+  </div>
+</div>
+{% else %}
+<div class="table-card">
+  <div class="table-responsive">
+    <table class="table table-hover mb-0">
+      <thead>
+        <tr>
+          <th>Nome</th>
+          <th>Código</th>
+          <th>E-mail</th>
+          <th>Nº Fornecedores</th>
+          <th>RMAs Abertos</th>
+          <th>Em Atraso</th>
+          <th>Valor Total</th>
+          <th>Status</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in compradores %}
+        {% set kpi = kpi_map.get(c.id) %}
+        <tr>
+          <td class="fw-bold">{{ c.nome }}</td>
+          <td class="font-monospace small">{{ c.codigo or '—' }}</td>
+          <td>
+            {% if c.email %}
+            <a href="mailto:{{ c.email }}" class="text-decoration-none">{{ c.email }}</a>
+            {% else %}—{% endif %}
+          </td>
+          <td>
+            <span class="badge bg-light text-dark border">{{ fornec_map.get(c.id, 0) }}</span>
+          </td>
+          <td>
+            {% if kpi %}
+            <span class="badge bg-warning-subtle text-warning border">{{ kpi.em_aberto or 0 }}</span>
+            {% else %}—{% endif %}
+          </td>
+          <td>
+            {% set at = atraso_map.get(c.id, 0) %}
+            {% if at %}
+            <span class="badge bg-danger-subtle text-danger border">{{ at }}</span>
+            {% else %}—{% endif %}
+          </td>
+          <td>
+            {% if kpi and kpi.valor_total %}
+            {{ kpi.valor_total | moeda }}
+            {% else %}—{% endif %}
+          </td>
+          <td>
+            {% if c.ativo %}
+            <span class="badge bg-success-subtle text-success border">Ativo</span>
+            {% else %}
+            <span class="badge bg-danger-subtle text-danger border">Inativo</span>
+            {% endif %}
+          </td>
+          <td>
+            <a href="{{ url_for('compradores.detalhe', comp_id=c.id) }}"
+               class="btn btn-sm btn-outline-primary">
+              <i class="fa-solid fa-eye"></i>
+            </a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

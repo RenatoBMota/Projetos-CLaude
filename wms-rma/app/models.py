@@ -623,6 +623,27 @@ class PermissaoPerfil(db.Model):
 
 
 
+class Comprador(db.Model):
+    __tablename__ = 'compradores'
+    id        = db.Column(db.Integer, primary_key=True)
+    codigo    = db.Column(db.Integer, unique=True)
+    nome      = db.Column(db.String(200), nullable=False)
+    email     = db.Column(db.String(150))
+    ativo     = db.Column(db.Boolean, default=True)
+    criado_em = db.Column(db.DateTime, default=datetime.utcnow)
+    fornecedores = db.relationship('FornecedorComprador', back_populates='comprador', lazy='dynamic')
+
+
+class FornecedorComprador(db.Model):
+    __tablename__ = 'fornecedor_comprador'
+    id            = db.Column(db.Integer, primary_key=True)
+    fornecedor_id = db.Column(db.Integer, db.ForeignKey('fornecedores.id'), nullable=False)
+    comprador_id  = db.Column(db.Integer, db.ForeignKey('compradores.id'), nullable=False)
+    __table_args__ = (db.UniqueConstraint('fornecedor_id', 'comprador_id'),)
+    fornecedor = db.relationship('Fornecedor', foreign_keys=[fornecedor_id])
+    comprador  = db.relationship('Comprador', back_populates='fornecedores', foreign_keys=[comprador_id])
+
+
 class AgendamentoRelatorio(db.Model):
     __tablename__ = 'agendamentos_relatorio'
     id           = db.Column(db.Integer, primary_key=True)
