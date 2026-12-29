@@ -203,6 +203,18 @@
               <label class="form-check-label small" for="chkTLS">Usar TLS/STARTTLS</label>
             </div>
           </div>
+          <div class="col-12 mt-2 border-top pt-3">
+            <label class="form-label">Testar Configuração</label>
+            <div class="input-group input-group-sm">
+              <input type="email" id="smtpTestDest" class="form-control"
+                     placeholder="Enviar para... (padrão: usuário SMTP)"
+                     value="{{ cfg.get('smtp_user','') }}">
+              <button type="button" class="btn btn-outline-primary" id="btnTestarSmtp">
+                <i class="fa-solid fa-paper-plane me-1"></i>Testar E-mail
+              </button>
+            </div>
+            <div id="smtpTestResult" class="mt-2 small d-none"></div>
+          </div>
         </div>
       </div>
 
@@ -242,6 +254,35 @@ syncCor('app_cor_sidebar',  'txtCorSidebar',  'sidebar');
 document.querySelector('[name="app_nome"]').addEventListener('input', function() {
   const el = document.getElementById('previewNome');
   if (el) el.textContent = this.value;
+});
+
+// Testar SMTP
+document.getElementById('btnTestarSmtp').addEventListener('click', function() {
+  const btn    = this;
+  const dest   = document.getElementById('smtpTestDest').value.trim();
+  const result = document.getElementById('smtpTestResult');
+
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i>Enviando...';
+  result.className = 'mt-2 small d-none';
+
+  const fd = new FormData();
+  fd.append('destino', dest);
+
+  fetch('{{ url_for("configuracoes.testar_smtp") }}', { method: 'POST', body: fd })
+    .then(r => r.json())
+    .then(data => {
+      result.className = 'mt-2 small alert ' + (data.ok ? 'alert-success' : 'alert-danger');
+      result.textContent = data.msg;
+    })
+    .catch(() => {
+      result.className = 'mt-2 small alert alert-danger';
+      result.textContent = 'Erro ao conectar. Verifique as configurações.';
+    })
+    .finally(() => {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fa-solid fa-paper-plane me-1"></i>Testar E-mail';
+    });
 });
 </script>
 {% endblock %}

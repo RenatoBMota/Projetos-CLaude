@@ -1,9 +1,11 @@
 import os
 import re
-from flask import Blueprint, render_template, redirect, url_for, flash, request, current_app
+import smtplib
+from email.mime.text import MIMEText
+from flask import Blueprint, render_template, redirect, url_for, flash, request, current_app, jsonify
 from flask_login import login_required, current_user
 from app.extensions import db
-from app.models import Configuracao, ListaOpcao, TipoLista, Roles, EmailAlerta
+from app.models import Configuracao, ListaOpcao, TipoLista, Roles, EmailAlerta, RELATORIOS_DISPONIVEIS
 from app.utils import role_required, salvar_arquivo, allowed_file
 
 bp = Blueprint('configuracoes', __name__, url_prefix='/configuracoes')
@@ -124,12 +126,50 @@ def lista_excluir(opcao_id):
 
 # ── E-mail Destinatários ──────────────────────────────────────────────────────
 
+@bp.route('/testar-smtp', methods=['POST'])
+@login_required
+@role_required(Roles.ADMIN)
+def testar_smtp():
+    cfg = Configuracao.get_all_dict()
+    host     = cfg.get('smtp_host', '').strip()
+    port     = int(cfg.get('smtp_port', 587) or 587)
+    user     = cfg.get('smtp_user', '').strip()
+    password = cfg.get('smtp_password', '').strip()
+    use_tls  = cfg.get('smtp_tls', '1') == '1'
+
+    if not host or not user:
+        return jsonify(ok=False, msg='Configure o servidor SMTP e usuário antes de testar.')
+
+    destino = request.form.get('destino', user).strip() or user
+    try:
+        msg = MIMEText('Este é um e-mail de teste enviado pelo WMS RMA Enterprise.')
+        msg['Subject'] = '[WMS RMA] Teste de Configuração SMTP'
+        msg['From']    = user
+        msg['To']      = destino
+
+        if use_tls:
+            server = smtplib.SMTP(host, port, timeout=10)
+            server.ehlo()
+            server.starttls()
+        else:
+            server = smtplib.SMTP_SSL(host, port, timeout=10)
+
+        if password:
+            server.login(user, password)
+        server.sendmail(user, [destino], msg.as_string())
+        server.quit()
+        return jsonify(ok=True, msg=f'E-mail enviado com sucesso para {destino}!')
+    except Exception as e:
+        return jsonify(ok=False, msg=f'Erro: {str(e)}')
+
+
 @bp.route('/emails')
 @login_required
 @role_required(Roles.ADMIN, Roles.SUPERVISOR)
 def emails():
     lista = EmailAlerta.query.order_by(EmailAlerta.nome).all()
-    return render_template('configuracoes/emails.html', lista=lista)
+    return render_template('configuracoes/emails.html', lista=lista,
+                           relatorios_disponiveis=RELATORIOS_DISPONIVEIS)
 
 
 @bp.route('/emails/novo', methods=['POST'])
@@ -167,4 +207,17 @@ def email_excluir(id):
     db.session.delete(ea)
     db.session.commit()
     flash('Destinatário removido.', 'danger')
+    return redirect(url_for('configuracoes.emails'))
+
+
+@bp.route('/emails/<int:id>/relatorios', methods=['POST'])
+@login_required
+@role_required(Roles.ADMIN)
+def email_relatorios(id):
+    ea = EmailAlerta.query.get_or_404(id)
+    chaves_validas = {r[0] for r in RELATORIOS_DISPONIVEIS}
+    selecionados = [v for v in request.form.getlist('relatorios') if v in chaves_validas]
+    ea.relatorios = ','.join(selecionados)
+    db.session.commit()
+    flash(f'Relatórios de {ea.nome} atualizados.', 'success')
     return redirect(url_for('configuracoes.emails'))

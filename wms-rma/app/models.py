@@ -325,6 +325,13 @@ class Apartamento(db.Model):
 
 
 
+RELATORIOS_DISPONIVEIS = [
+    ('atraso',     'RMAs em Atraso (SLA)'),
+    ('aging',      'Relatório de Aging'),
+    ('diario',     'Resumo Diário de RMAs'),
+    ('fornecedor', 'Relatório por Fornecedor'),
+]
+
 class EmailAlerta(db.Model):
     __tablename__ = 'emails_alerta'
     id        = db.Column(db.Integer, primary_key=True)
@@ -332,7 +339,14 @@ class EmailAlerta(db.Model):
     email     = db.Column(db.String(150), nullable=False)
     tipo      = db.Column(db.String(50), default='COMPRADOR')  # COMPRADOR, GESTOR
     ativo     = db.Column(db.Boolean, default=True)
+    relatorios = db.Column(db.Text, default='')  # CSV: atraso,aging,diario,fornecedor
     criado_em = db.Column(db.DateTime, default=datetime.utcnow)
+
+    def get_relatorios(self):
+        return [r for r in (self.relatorios or '').split(',') if r]
+
+    def tem_relatorio(self, chave):
+        return chave in self.get_relatorios()
 
 
 class LoteDevolucao(db.Model):

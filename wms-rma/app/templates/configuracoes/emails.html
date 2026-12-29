@@ -30,6 +30,7 @@
               <th>E-mail</th>
               <th>Tipo</th>
               <th>Status</th>
+              <th>Relatórios</th>
               <th></th>
             </tr>
           </thead>
@@ -48,6 +49,15 @@
                   {{ 'Ativo' if ea.ativo else 'Inativo' }}
                 </span>
               </td>
+              <td>
+                <button type="button" class="btn btn-sm btn-outline-primary"
+                        data-bs-toggle="collapse" data-bs-target="#rel-{{ ea.id }}">
+                  <i class="fa-solid fa-envelope-circle-check me-1"></i>
+                  Relatórios
+                  {% set qtd = ea.get_relatorios()|length %}
+                  {% if qtd %}<span class="badge bg-primary ms-1">{{ qtd }}</span>{% endif %}
+                </button>
+              </td>
               <td class="text-end">
                 <form method="POST" action="{{ url_for('configuracoes.email_toggle', id=ea.id) }}" class="d-inline">
                   <button type="submit" class="btn btn-sm btn-outline-secondary" title="{{ 'Desativar' if ea.ativo else 'Ativar' }}">
@@ -62,9 +72,32 @@
                 </form>
               </td>
             </tr>
+            <tr class="collapse" id="rel-{{ ea.id }}">
+              <td colspan="6" class="bg-light py-3 px-4">
+                <form method="POST" action="{{ url_for('configuracoes.email_relatorios', id=ea.id) }}">
+                  <strong class="small text-muted d-block mb-2">
+                    <i class="fa-solid fa-file-chart-column me-1"></i>
+                    Relatórios que {{ ea.nome }} recebe por e-mail:
+                  </strong>
+                  <div class="d-flex flex-wrap gap-3 mb-3">
+                    {% for chave, label in relatorios_disponiveis %}
+                    <div class="form-check">
+                      <input type="checkbox" name="relatorios" value="{{ chave }}"
+                             class="form-check-input" id="rel-{{ ea.id }}-{{ chave }}"
+                             {% if ea.tem_relatorio(chave) %}checked{% endif %}>
+                      <label class="form-check-label small" for="rel-{{ ea.id }}-{{ chave }}">{{ label }}</label>
+                    </div>
+                    {% endfor %}
+                  </div>
+                  <button type="submit" class="btn btn-sm btn-primary-custom">
+                    <i class="fa-solid fa-save me-1"></i>Salvar
+                  </button>
+                </form>
+              </td>
+            </tr>
             {% else %}
             <tr>
-              <td colspan="5" class="text-center py-4 text-muted">Nenhum destinatário cadastrado.</td>
+              <td colspan="6" class="text-center py-4 text-muted">Nenhum destinatário cadastrado.</td>
             </tr>
             {% endfor %}
           </tbody>

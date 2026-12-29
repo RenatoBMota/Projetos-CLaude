@@ -187,3 +187,11 @@ def _migrar_colunas_novas():
             conn.execute(text(
                 'ALTER TABLE usuarios ADD COLUMN senha_provisoria BOOLEAN DEFAULT 0'
             ))
+
+    if 'emails_alerta' in insp.get_table_names():
+        cols_ea = {c['name'] for c in insp.get_columns('emails_alerta')}
+        if 'relatorios' not in cols_ea:
+            with db.engine.begin() as conn:
+                conn.execute(text(
+                    "ALTER TABLE emails_alerta ADD COLUMN relatorios TEXT DEFAULT ''"
+                ))
