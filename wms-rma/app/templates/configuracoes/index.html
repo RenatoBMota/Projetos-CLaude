@@ -200,7 +200,7 @@
             <div class="form-check">
               <input type="checkbox" name="smtp_tls" class="form-check-input" id="chkTLS"
                      {% if cfg.get('smtp_tls','1') == '1' %}checked{% endif %}>
-              <label class="form-check-label small" for="chkTLS">Usar TLS/STARTTLS</label>
+              <label class="form-check-label small" for="chkTLS">Usar STARTTLS <span class="text-muted">(porta 587 — desmarque para SSL direto na porta 465)</span></label>
             </div>
           </div>
           <div class="col-12 mt-2 border-top pt-3">
