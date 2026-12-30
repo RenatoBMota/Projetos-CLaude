@@ -161,6 +161,7 @@ def importar():
             filename = arquivo.filename.lower()
             rows_raw = []
 
+            header_row = []
             if filename.endswith('.xls'):
                 import tempfile, os
                 with tempfile.NamedTemporaryFile(suffix='.xls', delete=False) as tmp:
@@ -169,6 +170,8 @@ def importar():
                 try:
                     _wb = _xlrd.open_workbook(tmp_path)
                     _ws = _wb.sheet_by_index(0)
+                    if _ws.nrows > 0:
+                        header_row = [_ws.cell_value(0, c) for c in range(_ws.ncols)]
                     for ri in range(1, _ws.nrows):
                         rows_raw.append([_ws.cell_value(ri, c) for c in range(_ws.ncols)])
                 finally:
@@ -176,7 +179,12 @@ def importar():
             elif filename.endswith('.xlsx'):
                 wb = openpyxl.load_workbook(arquivo, data_only=True)
                 ws = wb.active
-                for row in ws.iter_rows(min_row=2, values_only=True):
+                first = True
+                for row in ws.iter_rows(min_row=1, values_only=True):
+                    if first:
+                        header_row = list(row)
+                        first = False
+                        continue
                     rows_raw.append(list(row))
             else:
                 flash('Envie um arquivo .xlsx ou .xls válido.', 'danger')
@@ -186,13 +194,19 @@ def importar():
             vinculados = 0
             nao_encontrados = []
 
+            # detecta formato pelo cabeçalho
+            is_produto_fmt = (len(header_row) > 8 and
+                              str(header_row[8] or '').strip() in ('Cód.Comprador', 'Cod.Comprador', 'CÓD.COMPRADOR'))
+            idx_comp_cod  = 8 if is_produto_fmt else 4
+            idx_comp_nome = 9 if is_produto_fmt else 5
+
             for row in rows_raw:
                 if not row or not any(row):
                     continue
 
                 nome_forn     = str(row[1]).strip() if len(row) > 1 and row[1] else ''
-                codigo_comp_v = row[4] if len(row) > 4 else None
-                nome_comp     = str(row[5]).strip() if len(row) > 5 and row[5] else ''
+                codigo_comp_v = row[idx_comp_cod]  if len(row) > idx_comp_cod  else None
+                nome_comp     = str(row[idx_comp_nome]).strip() if len(row) > idx_comp_nome and row[idx_comp_nome] else ''
 
                 if not nome_comp or not nome_forn:
                     continue
