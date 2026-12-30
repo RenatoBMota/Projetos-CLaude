@@ -2,7 +2,8 @@ from flask import Blueprint, render_template, request, redirect, url_for, flash
 from flask_login import login_required
 from sqlalchemy import func
 from app.extensions import db
-from app.models import Comprador, FornecedorComprador, Fornecedor, RMA, EstadoRMA
+from app.models import Comprador, FornecedorComprador, Fornecedor, RMA, EstadoRMA, Roles
+from app.utils import role_required
 
 bp = Blueprint('compradores', __name__, url_prefix='/compradores')
 
@@ -219,6 +220,77 @@ def importar():
             flash(f'Erro ao importar: {e}', 'danger')
 
     return render_template('compradores/importar.html', resultado=resultado)
+
+
+@bp.route('/importar-produtos', methods=['GET', 'POST'])
+@login_required
+@role_required(Roles.ADMIN)
+def importar_produtos():
+    resultado = None
+    if request.method == 'POST':
+        arquivo = request.files.get('arquivo')
+        if not arquivo:
+            flash('Nenhum arquivo enviado.', 'danger')
+            return render_template('compradores/importar_produtos.html', resultado=None)
+
+        import tempfile, os, xlrd
+
+        suffix = '.xls'
+        with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
+            arquivo.save(tmp.name)
+            tmp_path = tmp.name
+
+        try:
+            wb = xlrd.open_workbook(tmp_path)
+            ws = wb.sheet_by_index(0)
+
+            vinculados = 0
+            nao_encontrados_prod = []
+            nao_encontrados_comp = []
+            sem_comprador = 0
+
+            from app.models import Produto
+            comp_cache = {str(int(c.codigo)): c for c in Comprador.query.all() if c.codigo}
+
+            for ri in range(1, ws.nrows):
+                cod_prod = str(ws.cell_value(ri, 2)).strip().split('.')[0]
+                cod_comp = ws.cell_value(ri, 8)
+
+                if not cod_comp:
+                    sem_comprador += 1
+                    continue
+
+                cod_comp_str = str(int(float(cod_comp)))
+
+                produto = Produto.query.filter_by(codigo=cod_prod).first()
+                if not produto:
+                    if cod_prod not in nao_encontrados_prod:
+                        nao_encontrados_prod.append(cod_prod)
+                    continue
+
+                comprador = comp_cache.get(cod_comp_str)
+                if not comprador:
+                    if cod_comp_str not in nao_encontrados_comp:
+                        nao_encontrados_comp.append(cod_comp_str)
+                    continue
+
+                produto.comprador_id = comprador.id
+                vinculados += 1
+
+            db.session.commit()
+            resultado = {
+                'vinculados': vinculados,
+                'nao_prod': nao_encontrados_prod,
+                'nao_comp': nao_encontrados_comp,
+                'sem_comprador': sem_comprador,
+            }
+        except Exception as e:
+            db.session.rollback()
+            flash(f'Erro ao importar: {e}', 'danger')
+        finally:
+            os.unlink(tmp_path)
+
+    return render_template('compradores/importar_produtos.html', resultado=resultado)
 
 
 @bp.route('/vincular', methods=['POST'])

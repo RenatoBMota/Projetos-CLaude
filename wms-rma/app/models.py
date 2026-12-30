@@ -219,6 +219,8 @@ class Produto(db.Model):
     valor_unitario = db.Column(db.Float)
     observacoes    = db.Column(db.Text)
     comprador      = db.Column(db.String(150))
+    comprador_id   = db.Column(db.Integer, db.ForeignKey('compradores.id'), nullable=True)
+    comprador_ref  = db.relationship('Comprador', foreign_keys=[comprador_id])
     ativo          = db.Column(db.Boolean, default=True)
     criado_em      = db.Column(db.DateTime, default=datetime.utcnow)
     rmas           = db.relationship('RMA', backref='produto', lazy='dynamic')

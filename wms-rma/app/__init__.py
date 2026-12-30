@@ -214,3 +214,11 @@ def _migrar_colunas_novas():
                 conn.execute(text(
                     "ALTER TABLE emails_alerta ADD COLUMN relatorios TEXT DEFAULT ''"
                 ))
+
+    if 'produtos' in insp.get_table_names():
+        cols_p = {c['name'] for c in insp.get_columns('produtos')}
+        if 'comprador_id' not in cols_p:
+            with db.engine.begin() as conn:
+                conn.execute(text(
+                    'ALTER TABLE produtos ADD COLUMN comprador_id INTEGER REFERENCES compradores(id)'
+                ))

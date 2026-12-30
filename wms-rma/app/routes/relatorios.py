@@ -140,11 +140,11 @@ def exportar_excel():
     cabecalhos = [
         'Número', 'Estado', 'Canal', 'Loja Origem', 'Cliente',
         'Código Produto', 'EAN', 'Descrição', 'Nº Série',
-        'Fornecedor', 'Endereço', 'Quantidade', 'NF Original', 'Motivo',
+        'Fornecedor', 'Comprador', 'Endereço', 'Quantidade', 'NF Original', 'Motivo',
         'Categoria Defeito', 'Disposição', 'Valor Total (R$)',
         'Dias em Aberto', 'SLA em Atraso', 'Recebido Em', 'Finalizado Em',
     ]
-    larguras = [18, 18, 10, 20, 25, 15, 15, 30, 18, 20, 14, 10, 15, 30, 20, 20, 15, 12, 12, 18, 18]
+    larguras = [18, 18, 10, 20, 25, 15, 15, 30, 18, 20, 20, 14, 10, 15, 30, 20, 20, 15, 12, 12, 18, 18]
 
     for col, (cab, larg) in enumerate(zip(cabecalhos, larguras), 1):
         cell = ws.cell(row=1, column=col, value=cab)
@@ -173,6 +173,8 @@ def exportar_excel():
             rma.produto.descricao if rma.produto else '',
             rma.numero_serie or '',
             rma.fornecedor.nome if rma.fornecedor else '',
+            (rma.produto.comprador_ref.nome if rma.produto and rma.produto.comprador_ref
+             else (rma.produto.comprador or '') if rma.produto else ''),
             rma.apt_ref.endereco if rma.apt_ref else '',
             rma.quantidade,
             rma.nf_original or '',
@@ -192,8 +194,8 @@ def exportar_excel():
     # Totalizador no rodapé
     row_total = len(rmas) + 3
     ws.cell(row=row_total, column=1, value='TOTAL').font = Font(bold=True)
-    ws.cell(row=row_total, column=12, value=sum(r.quantidade for r in rmas)).font = Font(bold=True)
-    ws.cell(row=row_total, column=17, value=sum(float(r.valor_total or 0) for r in rmas)).font = Font(bold=True)
+    ws.cell(row=row_total, column=13, value=sum(r.quantidade for r in rmas)).font = Font(bold=True)
+    ws.cell(row=row_total, column=18, value=sum(float(r.valor_total or 0) for r in rmas)).font = Font(bold=True)
 
     output = io.BytesIO()
     wb.save(output)

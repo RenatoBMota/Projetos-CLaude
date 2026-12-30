@@ -286,6 +286,16 @@ def _link_sistema(url):
 </table>"""
 
 
+# ── Helpers ───────────────────────────────────────────────────────────────────
+
+def _comp(r):
+    if r.produto and r.produto.comprador_ref:
+        return r.produto.comprador_ref.nome
+    if r.produto and r.produto.comprador:
+        return r.produto.comprador
+    return ''
+
+
 # ── Excel ─────────────────────────────────────────────────────────────────────
 
 def _excel(colunas, linhas, aba='Dados'):
@@ -396,7 +406,7 @@ def relatorio_atraso(app):
         corpo += _link_sistema(url)
 
         # Excel completo
-        cols_xl = ['Número', 'Estado', 'Fornecedor', 'Descrição', 'Nº Série',
+        cols_xl = ['Número', 'Estado', 'Fornecedor', 'Comprador', 'Descrição', 'Nº Série',
                    'Dias em Aberto', 'SLA (dias)', 'Valor Total', 'Recebido Em', 'Endereço']
         linhas_xl = []
         for r in rmas:
@@ -404,6 +414,7 @@ def relatorio_atraso(app):
                 r.numero,
                 r.estado_label,
                 r.fornecedor.nome if r.fornecedor else '',
+                _comp(r),
                 r.produto.descricao if r.produto else '',
                 r.numero_serie or '',
                 r.dias_em_aberto,
@@ -475,7 +486,7 @@ def relatorio_aging(app):
 
         # Excel
         rmas_ord = sorted(rmas, key=lambda r: r.dias_em_aberto, reverse=True)
-        cols_xl  = ['Número', 'Estado', 'Fornecedor', 'Descrição', 'Dias em Aberto',
+        cols_xl  = ['Número', 'Estado', 'Fornecedor', 'Comprador', 'Descrição', 'Dias em Aberto',
                     'Faixa', 'Valor Total', 'Recebido Em', 'Endereço']
         def faixa_label(d):
             for label, ini, fim in FAIXAS:
@@ -485,6 +496,7 @@ def relatorio_aging(app):
         linhas_xl = [[
             r.numero, r.estado_label,
             r.fornecedor.nome if r.fornecedor else '',
+            _comp(r),
             r.produto.descricao if r.produto else '',
             r.dias_em_aberto,
             faixa_label(r.dias_em_aberto),
@@ -562,6 +574,7 @@ def relatorio_diario(app):
             return [
                 r.numero, r.estado_label,
                 r.fornecedor.nome if r.fornecedor else '',
+                _comp(r),
                 r.produto.descricao if r.produto else '',
                 r.numero_serie or '',
                 float(r.valor_total or 0),
@@ -569,7 +582,7 @@ def relatorio_diario(app):
                 r.recebido_em.strftime('%d/%m/%Y %H:%M') if r.recebido_em else '',
                 r.finalizado_em.strftime('%d/%m/%Y %H:%M') if r.finalizado_em else '',
             ]
-        cols = ['Número', 'Estado', 'Fornecedor', 'Descrição', 'Nº Série',
+        cols = ['Número', 'Estado', 'Fornecedor', 'Comprador', 'Descrição', 'Nº Série',
                 'Valor Total', 'Dias Aberto', 'Recebido Em', 'Finalizado Em']
 
         abas = [('Ranking Atrasos', cols, [_linha_rma(r) for r in rmas_do_ranking])]

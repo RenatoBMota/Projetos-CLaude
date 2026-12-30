@@ -1,0 +1,128 @@
+{% extends 'base.html' %}
+{% block title %}Importar Vínculo Produto → Comprador{% endblock %}
+{% block breadcrumb %}
+<li class="breadcrumb-item"><a href="{{ url_for('dashboard.index') }}">Início</a></li>
+<li class="breadcrumb-item">Configurações</li>
+<li class="breadcrumb-item"><a href="{{ url_for('compradores.index') }}">Compradores</a></li>
+<li class="breadcrumb-item active">Importar Produtos</li>
+{% endblock %}
+{% block content %}
+<div class="page-header d-flex align-items-center justify-content-between flex-wrap gap-2">
+  <div>
+    <h1><i class="fa-solid fa-link me-2 text-primary"></i>Importar Vínculo Produto → Comprador</h1>
+    <p class="subtitle">Associe produtos ao comprador responsável via planilha XLS</p>
+  </div>
+  <a href="{{ url_for('compradores.index') }}" class="btn btn-outline-secondary">
+    <i class="fa-solid fa-arrow-left me-1"></i>Voltar
+  </a>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="form-card">
+      <h6 class="fw-bold mb-3">
+        <i class="fa-solid fa-upload me-2 text-primary"></i>Enviar Arquivo
+      </h6>
+      <form method="POST" enctype="multipart/form-data">
+        <div class="mb-4">
+          <label class="form-label fw-semibold">Arquivo Excel (.xls / .xlsx)</label>
+          <input type="file" name="arquivo" class="form-control" accept=".xls,.xlsx" required>
+          <div class="form-text">Use o formato .xls (Excel 97-2003) exportado do sistema legado.</div>
+        </div>
+        <button type="submit" class="btn btn-primary-custom">
+          <i class="fa-solid fa-file-import me-1"></i>Importar
+        </button>
+      </form>
+    </div>
+
+    <div class="form-card mt-3">
+      <h6 class="fw-bold mb-3">
+        <i class="fa-solid fa-circle-info me-2 text-info"></i>Formato Esperado
+      </h6>
+      <p class="small text-muted mb-2">O arquivo deve conter as seguintes colunas (a partir da linha 2):</p>
+      <table class="table table-sm table-bordered small">
+        <thead class="table-light">
+          <tr>
+            <th>Coluna (índice)</th>
+            <th>Conteúdo</th>
+            <th>Obrigatório</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>C (índice 2)</td><td><strong>Cód.Produto</strong></td><td><span class="badge bg-danger-subtle text-danger border">Sim</span></td></tr>
+          <tr><td>D (índice 3)</td><td>Descrição (ignorado)</td><td>—</td></tr>
+          <tr><td>I (índice 8)</td><td><strong>Cód.Comprador</strong> (inteiro)</td><td><span class="badge bg-warning-subtle text-warning border">Condicional</span></td></tr>
+          <tr><td>J (índice 9)</td><td>Nome do Comprador (informativo)</td><td>—</td></tr>
+        </tbody>
+      </table>
+      <p class="small text-muted mt-2 mb-0">
+        Linhas sem <strong>Cód.Comprador</strong> são ignoradas (produto sem comprador).
+        O sistema vincula pelo código numérico do comprador já cadastrado.
+      </p>
+    </div>
+  </div>
+
+  {% if resultado %}
+  <div class="col-lg-6">
+    <div class="table-card">
+      <h6 class="fw-bold mb-3">
+        <i class="fa-solid fa-check-circle me-2 text-success"></i>Resultado da Importação
+      </h6>
+      <div class="row g-3 mb-4">
+        <div class="col-6">
+          <div class="kpi-card">
+            <div class="kpi-label">Produtos Vinculados</div>
+            <div class="kpi-value text-success">{{ resultado.vinculados }}</div>
+          </div>
+        </div>
+        <div class="col-6">
+          <div class="kpi-card">
+            <div class="kpi-label">Sem Comprador</div>
+            <div class="kpi-value text-muted">{{ resultado.sem_comprador }}</div>
+          </div>
+        </div>
+      </div>
+
+      {% if resultado.nao_prod %}
+      <div class="alert alert-warning mb-3">
+        <h6 class="fw-bold mb-2">
+          <i class="fa-solid fa-box-open me-1"></i>
+          {{ resultado.nao_prod|length }} produto(s) não encontrado(s) no sistema
+        </h6>
+        <ul class="small mb-0" style="max-height:150px;overflow-y:auto;">
+          {% for cod in resultado.nao_prod|sort %}
+          <li>{{ cod }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+
+      {% if resultado.nao_comp %}
+      <div class="alert alert-warning mb-3">
+        <h6 class="fw-bold mb-2">
+          <i class="fa-solid fa-user-slash me-1"></i>
+          {{ resultado.nao_comp|length }} comprador(es) não cadastrado(s)
+        </h6>
+        <p class="small mb-1">Códigos de comprador presentes no arquivo mas não cadastrados:</p>
+        <ul class="small mb-0">
+          {% for cod in resultado.nao_comp|sort %}
+          <li>{{ cod }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+
+      {% if not resultado.nao_prod and not resultado.nao_comp %}
+      <div class="alert alert-success">
+        <i class="fa-solid fa-check me-1"></i>Todos os produtos e compradores foram encontrados.
+      </div>
+      {% endif %}
+
+      <a href="{{ url_for('compradores.index') }}" class="btn btn-primary-custom btn-sm mt-2">
+        <i class="fa-solid fa-list me-1"></i>Ver Compradores
+      </a>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
