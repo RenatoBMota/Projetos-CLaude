@@ -116,34 +116,46 @@ def _email(titulo, subtitulo, corpo):
 
 
 def _kpis(tiles):
-    """tiles = [{'valor','label','sub','cor'}]  cor: blue|red|green|yellow"""
+    """tiles = [{'valor','label','sub','cor'}]  cor: blue|red|green|yellow
+    4 tiles → grid 2x2; outros → 1 linha."""
     paleta = {
         'blue':   ('#1e40af', '#eff6ff', '#bfdbfe'),
         'red':    ('#dc2626', '#fef2f2', '#fecaca'),
         'green':  ('#16a34a', '#f0fdf4', '#bbf7d0'),
         'yellow': ('#d97706', '#fffbeb', '#fde68a'),
     }
-    cols = ''
-    w = 100 // len(tiles)
-    for t in tiles:
+
+    def _tile(t):
         fg, bg, border = paleta.get(t.get('cor', 'blue'), paleta['blue'])
-        sub = (f'<div style="font-size:10px;color:#64748b;margin-top:2px;">'
-               f'{t["sub"]}</div>') if t.get('sub') else ''
-        cols += f"""
-        <td width="{w}%" style="padding:4px;">
-          <table width="100%" cellpadding="0" cellspacing="0"
-                 style="background:{bg};border:1px solid {border};border-radius:8px;">
-            <tr><td style="padding:14px 10px;text-align:center;">
-              <div style="font-size:26px;font-weight:bold;color:{fg};
-                          font-variant-numeric:tabular-nums;line-height:1.1;">{t['valor']}</div>
-              <div style="font-size:10px;color:#64748b;margin-top:5px;
-                          text-transform:uppercase;letter-spacing:.5px;">{t['label']}</div>
-              {sub}
-            </td></tr>
-          </table>
-        </td>"""
-    return (f'<table width="100%" cellpadding="0" cellspacing="0" '
-            f'style="margin-bottom:22px;"><tr>{cols}</tr></table>')
+        sub = (f'<div style="font-size:14px;color:{fg};font-weight:600;'
+               f'margin-top:6px;font-variant-numeric:tabular-nums;'
+               f'opacity:.85;">{t["sub"]}</div>') if t.get('sub') else ''
+        return f"""
+        <table width="100%" cellpadding="0" cellspacing="0"
+               style="background:{bg};border:2px solid {border};border-radius:10px;">
+          <tr><td style="padding:22px 16px;text-align:left;">
+            <div style="font-size:11px;color:#64748b;text-transform:uppercase;
+                        letter-spacing:1px;font-weight:600;margin-bottom:8px;">{t['label']}</div>
+            <div style="font-size:40px;font-weight:800;color:{fg};
+                        font-variant-numeric:tabular-nums;line-height:1;">{t['valor']}</div>
+            {sub}
+          </td></tr>
+        </table>"""
+
+    if len(tiles) == 4:
+        return f"""
+<table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:24px;border-collapse:separate;border-spacing:8px;">
+  <tr>
+    <td width="50%">{_tile(tiles[0])}</td>
+    <td width="50%">{_tile(tiles[1])}</td>
+  </tr>
+  <tr>
+    <td width="50%" style="padding-top:8px;">{_tile(tiles[2])}</td>
+    <td width="50%" style="padding-top:8px;">{_tile(tiles[3])}</td>
+  </tr>
+</table>"""
+    cols = ''.join(f'<td style="padding:4px;">{_tile(t)}</td>' for t in tiles)
+    return f'<table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:24px;"><tr>{cols}</tr></table>'
 
 
 def _secao(texto):
@@ -153,40 +165,50 @@ def _secao(texto):
 
 
 def _ranking(itens, titulo, col_num='Qtd', cor='#1e40af'):
-    """itens = [(label, num, money_str), ...]"""
+    """itens = [(label, num, money_str), ...]  — já ordenado pelo chamador"""
     if not itens:
         return ''
     max_n = max(i[1] for i in itens) or 1
+    badges = ['#f59e0b', '#94a3b8', '#cd7f32']   # ouro, prata, bronze
     rows = ''
     for idx, (label, num, dinheiro) in enumerate(itens):
-        pct    = max(3, int(num / max_n * 100))
-        pct_em = 100 - pct
-        bg     = '#f8faff' if idx % 2 == 0 else '#fff'
+        pct  = max(5, int(num / max_n * 100))
+        bg   = '#f8faff' if idx % 2 == 0 else '#fff'
+        bcor = badges[idx] if idx < 3 else '#cbd5e1'
         rows += f"""
         <tr style="background:{bg};">
-          <td style="padding:8px 10px;font-size:12px;color:#374151;width:38%;">
-            <span style="color:#94a3b8;margin-right:4px;">{idx+1}.</span>{label[:28]}
+          <td style="padding:11px 12px;width:28px;text-align:center;">
+            <div style="width:24px;height:24px;border-radius:50%;background:{bcor};
+                        color:#fff;font-size:11px;font-weight:800;line-height:24px;
+                        text-align:center;display:inline-block;">{idx+1}</div>
           </td>
-          <td style="padding:6px 4px;width:30%;">
-            <table width="100%" cellpadding="0" cellspacing="0" style="border-radius:3px;overflow:hidden;"><tr>
-              <td style="background:{cor};height:11px;width:{pct}%;"></td>
-              <td style="background:#e2e8f0;height:11px;width:{pct_em}%;"></td>
+          <td style="padding:11px 8px;font-size:13px;color:#1e293b;font-weight:500;width:35%;">
+            {label[:32]}
+          </td>
+          <td style="padding:9px 8px;width:30%;">
+            <table width="100%" cellpadding="0" cellspacing="0"><tr>
+              <td style="background:{cor};height:16px;width:{pct}%;border-radius:4px 0 0 4px;"></td>
+              <td style="background:#e2e8f0;height:16px;border-radius:0 4px 4px 0;"></td>
             </tr></table>
           </td>
-          <td style="padding:8px 4px;text-align:right;font-size:12px;
-                     font-weight:bold;color:#374151;width:10%;">{num}</td>
-          <td style="padding:8px 10px;text-align:right;font-size:12px;
-                     font-weight:bold;color:{cor};white-space:nowrap;">{dinheiro}</td>
+          <td style="padding:11px 8px;text-align:right;font-size:13px;
+                     color:#374151;font-weight:600;width:8%;">{num}</td>
+          <td style="padding:11px 14px;text-align:right;font-size:14px;
+                     font-weight:800;color:{cor};white-space:nowrap;">{dinheiro}</td>
         </tr>"""
     return f"""
 {_secao(titulo)}
 <table width="100%" cellpadding="0" cellspacing="0"
-       style="border-collapse:collapse;border-radius:6px;overflow:hidden;margin-bottom:16px;">
-  <tr style="background:#1e40af;">
-    <th style="padding:8px 10px;text-align:left;font-size:11px;color:#fff;">Ranking</th>
-    <th style="padding:8px;text-align:left;font-size:11px;color:#fff;">&nbsp;</th>
-    <th style="padding:8px 4px;text-align:right;font-size:11px;color:#fff;">{col_num}</th>
-    <th style="padding:8px 10px;text-align:right;font-size:11px;color:#fff;">Valor</th>
+       style="border-collapse:collapse;border-radius:8px;overflow:hidden;
+              margin-bottom:20px;border:1px solid #e2e8f0;box-shadow:0 1px 3px rgba(0,0,0,.06);">
+  <tr style="background:#1e3a8a;">
+    <th style="padding:10px 12px;text-align:center;font-size:10px;color:#93c5fd;width:28px;">#</th>
+    <th style="padding:10px 8px;text-align:left;font-size:10px;color:#93c5fd;
+               text-transform:uppercase;letter-spacing:.8px;">Fornecedor</th>
+    <th style="padding:10px 8px;font-size:10px;color:#93c5fd;">&nbsp;</th>
+    <th style="padding:10px 8px;text-align:right;font-size:10px;color:#93c5fd;">{col_num}</th>
+    <th style="padding:10px 14px;text-align:right;font-size:10px;color:#93c5fd;
+               text-transform:uppercase;letter-spacing:.8px;">Valor (R$)</th>
   </tr>
   {rows}
 </table>"""
@@ -240,6 +262,28 @@ def _aviso_sem_dados():
                padding:16px;text-align:center;color:#16a34a;font-size:13px;">
   Nenhum registro encontrado para este relatório no momento.
 </td></tr></table>"""
+
+
+def _link_sistema(url):
+    if not url:
+        return ''
+    return f"""
+<table width="100%" cellpadding="0" cellspacing="0" style="margin-top:22px;">
+  <tr><td style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:8px;padding:16px 20px;">
+    <table width="100%" cellpadding="0" cellspacing="0"><tr>
+      <td style="font-size:13px;color:#0369a1;line-height:1.5;">
+        Para a listagem completa e filtros avançados,<br>
+        <strong>acesse o sistema WMS RMA.</strong>
+      </td>
+      <td align="right" style="white-space:nowrap;padding-left:12px;">
+        <a href="{url}"
+           style="display:inline-block;background:#1e40af;color:#fff;font-size:12px;
+                  font-weight:700;padding:10px 20px;border-radius:6px;text-decoration:none;
+                  letter-spacing:.3px;">Acessar Sistema →</a>
+      </td>
+    </tr></table>
+  </td></tr>
+</table>"""
 
 
 # ── Excel ─────────────────────────────────────────────────────────────────────
@@ -332,20 +376,24 @@ def relatorio_atraso(app):
             nome = r.fornecedor.nome if r.fornecedor else 'N/D'
             por_forn[nome]['qtd']   += 1
             por_forn[nome]['valor'] += float(r.valor_total or 0)
-        rank_forn = sorted(por_forn.items(), key=lambda x: x[1]['qtd'], reverse=True)[:7]
+        # ordena por valor desc
+        rank_forn = sorted(por_forn.items(), key=lambda x: x[1]['valor'], reverse=True)[:7]
         lider = rank_forn[0][0][:18] if rank_forn else '—'
 
         corpo = ''
         corpo += _kpis([
-            {'valor': total,          'label': 'RMAs em Atraso',   'cor': 'red'},
-            {'valor': _money(valor_risk), 'label': 'Valor em Risco',  'cor': 'red'},
-            {'valor': f'{dias_medio}d',   'label': 'Dias Médio',      'cor': 'yellow'},
-            {'valor': lider,          'label': 'Forn. Líder em Atraso', 'cor': 'blue'},
+            {'valor': total,              'label': 'RMAs em Atraso',      'cor': 'red'},
+            {'valor': _money(valor_risk), 'label': 'Valor em Risco',      'cor': 'red'},
+            {'valor': f'{dias_medio}d',   'label': 'Dias Médio de Atraso','cor': 'yellow'},
+            {'valor': lider,              'label': 'Maior Valor em Risco', 'cor': 'blue'},
         ])
 
         if rank_forn:
             itens = [(nome, v['qtd'], _money(v['valor'])) for nome, v in rank_forn]
-            corpo += _ranking(itens, 'Fornecedores com Mais Atrasos', 'RMAs', '#dc2626')
+            corpo += _ranking(itens, 'Fornecedores por Maior Valor em Atraso', 'RMAs', '#dc2626')
+
+        url = cfg.get('url_sistema', '').strip()
+        corpo += _link_sistema(url)
 
         # Excel completo
         cols_xl = ['Número', 'Estado', 'Fornecedor', 'Descrição', 'Nº Série',
@@ -422,6 +470,9 @@ def relatorio_aging(app):
         else:
             corpo += _aviso_sem_dados()
 
+        url = cfg.get('url_sistema', '').strip()
+        corpo += _link_sistema(url)
+
         # Excel
         rmas_ord = sorted(rmas, key=lambda r: r.dias_em_aberto, reverse=True)
         cols_xl  = ['Número', 'Estado', 'Fornecedor', 'Descrição', 'Dias em Aberto',
@@ -472,29 +523,41 @@ def relatorio_diario(app):
         val_rec       = sum(float(r.valor_total or 0) for r in rec_hoje)
         val_fin       = sum(float(r.valor_total or 0) for r in fin_hoje)
 
-        corpo  = _kpis([
-            {'valor': len(abertos),   'label': 'Em Aberto',
-             'sub': _money(val_abertos),    'cor': 'blue'},
-            {'valor': len(atrasados), 'label': 'Em Atraso',
-             'sub': _money(val_atrasados),  'cor': 'red'},
-            {'valor': len(rec_hoje),  'label': 'Recebidos Hoje',
-             'sub': _money(val_rec),        'cor': 'yellow'},
-            {'valor': len(fin_hoje),  'label': 'Finalizados Hoje',
-             'sub': _money(val_fin),        'cor': 'green'},
+        corpo = _kpis([
+            {'valor': len(abertos),       'label': 'Em Aberto',
+             'sub': _money(val_abertos),       'cor': 'blue'},
+            {'valor': len(atrasados),     'label': 'Em Atraso',
+             'sub': _money(val_atrasados),     'cor': 'red'},
+            {'valor': len(rec_hoje),      'label': 'Recebidos Hoje',
+             'sub': _money(val_rec),           'cor': 'yellow'},
+            {'valor': len(fin_hoje),      'label': 'Finalizados Hoje',
+             'sub': _money(val_fin),           'cor': 'green'},
         ])
 
-        # Ranking fornecedores por atraso
+        # Ranking: por fornecedor, ordenado por VALOR (maior primeiro)
+        rank_forn = []
+        rmas_do_ranking = []
         if atrasados:
-            por_forn = defaultdict(lambda: {'qtd': 0, 'valor': 0.0})
+            por_forn = defaultdict(lambda: {'qtd': 0, 'valor': 0.0, 'rmas': []})
             for r in atrasados:
                 nome = r.fornecedor.nome if r.fornecedor else 'N/D'
                 por_forn[nome]['qtd']   += 1
                 por_forn[nome]['valor'] += float(r.valor_total or 0)
-            rank = sorted(por_forn.items(), key=lambda x: x[1]['qtd'], reverse=True)[:6]
-            itens = [(n, v['qtd'], _money(v['valor'])) for n, v in rank]
-            corpo += _ranking(itens, 'Fornecedores com Mais Atrasos Hoje', 'RMAs', '#dc2626')
+                por_forn[nome]['rmas'].append(r)
+            # ordena por valor desc
+            rank_forn = sorted(por_forn.items(), key=lambda x: x[1]['valor'], reverse=True)[:6]
+            itens = [(n, v['qtd'], _money(v['valor'])) for n, v in rank_forn]
+            corpo += _ranking(itens, 'Fornecedores com Maior Valor em Atraso', 'RMAs', '#dc2626')
+            # RMAs do ranking para o anexo
+            for _, v in rank_forn:
+                rmas_do_ranking.extend(v['rmas'])
+            rmas_do_ranking.sort(key=lambda r: float(r.valor_total or 0), reverse=True)
 
-        # Excel multi-aba
+        # Link ao sistema
+        url = cfg.get('url_sistema', '').strip()
+        corpo += _link_sistema(url)
+
+        # Excel: RMAs dos fornecedores do ranking + abas auxiliares
         def _linha_rma(r):
             return [
                 r.numero, r.estado_label,
@@ -502,22 +565,26 @@ def relatorio_diario(app):
                 r.produto.descricao if r.produto else '',
                 r.numero_serie or '',
                 float(r.valor_total or 0),
+                r.dias_em_aberto,
                 r.recebido_em.strftime('%d/%m/%Y %H:%M') if r.recebido_em else '',
                 r.finalizado_em.strftime('%d/%m/%Y %H:%M') if r.finalizado_em else '',
             ]
         cols = ['Número', 'Estado', 'Fornecedor', 'Descrição', 'Nº Série',
-                'Valor Total', 'Recebido Em', 'Finalizado Em']
-        xl = _excel_multi([
-            ('Recebidos Hoje', cols, [_linha_rma(r) for r in rec_hoje]),
-            ('Finalizados Hoje', cols, [_linha_rma(r) for r in fin_hoje]),
-            ('Em Atraso', cols, [_linha_rma(r) for r in atrasados]),
-        ])
+                'Valor Total', 'Dias Aberto', 'Recebido Em', 'Finalizado Em']
+
+        abas = [('Ranking Atrasos', cols, [_linha_rma(r) for r in rmas_do_ranking])]
+        if rec_hoje:
+            abas.append(('Recebidos Hoje', cols, [_linha_rma(r) for r in rec_hoje]))
+        if fin_hoje:
+            abas.append(('Finalizados Hoje', cols, [_linha_rma(r) for r in fin_hoje]))
+
+        xl   = _excel_multi(abas)
         data = hoje.strftime('%Y%m%d')
 
         _enviar_email(
             cfg, dest,
             f'[WMS RMA] Resumo {hoje.strftime("%d/%m")} — {len(abertos)} abertos · {_money(val_abertos)}',
-            _email(f'Resumo Diário', hoje.strftime('%A, %d de %B de %Y'), corpo),
+            _email('Resumo Diário', hoje.strftime('%A, %d de %B de %Y'), corpo),
             xl, f'resumo_diario_{data}.xlsx',
         )
 
@@ -569,11 +636,14 @@ def relatorio_fornecedor(app):
             {'valor': total_atr,          'label': 'Com SLA Atrasado',    'cor': 'red'},
         ])
 
-        # Ranking top 10 por valor
-        top10 = dados[:10]
+        # Ranking top 10 por valor (já ordenado por qtd do SQL, reordena por valor)
+        top10 = sorted(dados, key=lambda d: d.valor, reverse=True)[:10]
         if top10:
             itens = [(d.nome, d.qtd, _money(d.valor)) for d in top10]
-            corpo += _ranking(itens, 'Top 10 Fornecedores por Volume (RMAs em Aberto)', 'RMAs')
+            corpo += _ranking(itens, 'Top 10 Fornecedores por Valor em Aberto', 'RMAs')
+
+        url = cfg.get('url_sistema', '').strip()
+        corpo += _link_sistema(url)
 
         # Excel completo
         cols_xl = ['Fornecedor', 'RMAs em Aberto', 'Valor Total (R$)',

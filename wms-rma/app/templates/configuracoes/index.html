@@ -203,6 +203,11 @@
               <label class="form-check-label small" for="chkTLS">Usar STARTTLS <span class="text-muted">(porta 587 — desmarque para SSL direto na porta 465)</span></label>
             </div>
           </div>
+          <div class="col-12">
+            <label class="form-label">URL do Sistema <span class="text-muted small">(aparece nos e-mails como link "Acessar Sistema")</span></label>
+            <input type="url" name="url_sistema" class="form-control form-control-sm"
+                   value="{{ cfg.get('url_sistema','') }}" placeholder="https://wms.suaempresa.com.br">
+          </div>
           <div class="col-12 mt-2 border-top pt-3">
             <label class="form-label">Testar Configuração</label>
             <div class="input-group input-group-sm">
