@@ -532,11 +532,15 @@ def relatorio_fornecedor(app):
                 if e.tem_relatorio('fornecedor')]
 
         # Agrega por fornecedor (apenas RMAs em aberto)
+        # valor_total é @property = valor_produto * quantidade; usamos a expressão SQL equivalente
+        expr_valor = func.coalesce(
+            func.sum(db.cast(RMA.valor_produto, db.Float) * db.cast(RMA.quantidade, db.Float)), 0
+        )
         dados = db.session.query(
             Fornecedor.id,
             Fornecedor.nome,
             func.count(RMA.id).label('qtd'),
-            func.coalesce(func.sum(db.cast(RMA.valor_total, db.Float)), 0).label('valor'),
+            expr_valor.label('valor'),
         ).join(Fornecedor, RMA.fornecedor_id == Fornecedor.id)\
          .filter(RMA.estado.notin_([EstadoRMA.FINALIZADO, EstadoRMA.CANCELADO]))\
          .group_by(Fornecedor.id)\
