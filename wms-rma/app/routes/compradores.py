@@ -156,21 +156,43 @@ def importar():
             return render_template('compradores/importar.html', resultado=None)
 
         try:
-            import openpyxl
-            wb = openpyxl.load_workbook(arquivo, read_only=True, data_only=True)
-            ws = wb.active
+            import openpyxl, xlrd as _xlrd
+
+            filename = arquivo.filename.lower()
+            rows_raw = []
+
+            if filename.endswith('.xls'):
+                import tempfile, os
+                with tempfile.NamedTemporaryFile(suffix='.xls', delete=False) as tmp:
+                    arquivo.save(tmp.name)
+                    tmp_path = tmp.name
+                try:
+                    _wb = _xlrd.open_workbook(tmp_path)
+                    _ws = _wb.sheet_by_index(0)
+                    for ri in range(1, _ws.nrows):
+                        rows_raw.append([_ws.cell_value(ri, c) for c in range(_ws.ncols)])
+                finally:
+                    os.unlink(tmp_path)
+            elif filename.endswith('.xlsx'):
+                wb = openpyxl.load_workbook(arquivo, data_only=True)
+                ws = wb.active
+                for row in ws.iter_rows(min_row=2, values_only=True):
+                    rows_raw.append(list(row))
+            else:
+                flash('Envie um arquivo .xlsx ou .xls válido.', 'danger')
+                return render_template('compradores/importar.html', resultado=None)
 
             criados    = 0
             vinculados = 0
             nao_encontrados = []
 
-            for row in ws.iter_rows(min_row=2, values_only=True):
+            for row in rows_raw:
                 if not row or not any(row):
                     continue
 
-                nome_forn     = str(row[1]).strip() if row[1] else ''
-                codigo_comp_v = row[4]
-                nome_comp     = str(row[5]).strip() if row[5] else ''
+                nome_forn     = str(row[1]).strip() if len(row) > 1 and row[1] else ''
+                codigo_comp_v = row[4] if len(row) > 4 else None
+                nome_comp     = str(row[5]).strip() if len(row) > 5 and row[5] else ''
 
                 if not nome_comp or not nome_forn:
                     continue
