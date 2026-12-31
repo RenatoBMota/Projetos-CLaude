@@ -6,7 +6,14 @@ import { useConfirm } from "../context/ConfirmContext";
 import { useToast } from "../context/ToastContext";
 import { Button } from "../components/Button";
 import { StatusBadgeItemProtocolo, StatusBadgeProtocolo } from "../components/StatusBadge";
-import { nomeUnidade, type Protocolo, type StatusTratativa, type TipoDivergencia, type TipoEventoProtocolo } from "../api/types";
+import {
+  nomeUnidade,
+  type Protocolo,
+  type ProtocoloItem,
+  type StatusTratativa,
+  type TipoDivergencia,
+  type TipoEventoProtocolo,
+} from "../api/types";
 import { formatarDataHora } from "../utils/formatar";
 
 const LABEL_EVENTO: Record<TipoEventoProtocolo, string> = {
@@ -187,16 +194,23 @@ export function ProtocoloDetalhe() {
     );
   }
 
-  async function cancelarItem(itemId: string) {
+  async function cancelarItem(item: ProtocoloItem) {
+    const temSaldo = item.quantidadeAtendida > 0 && item.quantidadePendente > 0;
     const justificativa = await promptText({
-      titulo: "Cancelar item",
-      mensagem: "Essa ação não pode ser desfeita.",
+      titulo: temSaldo ? "Cancelar saldo pendente" : "Cancelar item",
+      mensagem: temSaldo
+        ? `Isso cancela as ${item.quantidadePendente} unidade(s) deste item que ainda não foram faturadas. As ${item.quantidadeAtendida} já atendidas continuam registradas normalmente. Essa ação não pode ser desfeita.`
+        : "Essa ação não pode ser desfeita.",
       label: "Justificativa",
-      placeholder: "Motivo do cancelamento...",
-      textoConfirmar: "Cancelar item",
+      placeholder: temSaldo ? "Motivo (ex: fornecedor não entregará o restante)..." : "Motivo do cancelamento...",
+      textoConfirmar: temSaldo ? "Cancelar saldo" : "Cancelar item",
     });
     if (!justificativa) return;
-    acao(`cancelar-${itemId}`, () => api.post(`/protocolos/itens/${itemId}/cancelar`, { justificativa }), "Item cancelado.");
+    acao(
+      `cancelar-${item.id}`,
+      () => api.post(`/protocolos/itens/${item.id}/cancelar`, { justificativa }),
+      temSaldo ? "Saldo cancelado." : "Item cancelado.",
+    );
   }
 
   async function cancelarProtocolo() {
@@ -294,7 +308,7 @@ export function ProtocoloDetalhe() {
                   <td>{item.quantidadeSolicitada}</td>
                   <td>{item.quantidadeAtendida}</td>
                   <td>{item.quantidadePendente}</td>
-                  <td><StatusBadgeItemProtocolo status={item.status} /></td>
+                  <td><StatusBadgeItemProtocolo status={item.status} quantidadeAtendida={item.quantidadeAtendida} /></td>
                   {p.tipo === "AJUSTE_GERENCIAL" && (
                     <td>
                       {podeLiberar && podeMexerNoItem(item.status) ? (
@@ -339,9 +353,9 @@ export function ProtocoloDetalhe() {
                           className="danger"
                           loading={acaoAtiva === `cancelar-${item.id}`}
                           disabled={acaoAtiva !== null}
-                          onClick={() => cancelarItem(item.id)}
+                          onClick={() => cancelarItem(item)}
                         >
-                          Cancelar item
+                          {item.quantidadeAtendida > 0 && item.quantidadePendente > 0 ? "Cancelar saldo" : "Cancelar item"}
                         </Button>
                       )}
                     </td>

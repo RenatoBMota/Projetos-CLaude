@@ -81,6 +81,15 @@ const TONES_ITEM: Record<StatusProtocoloItem, "neutral" | "ok" | "warn" | "dange
   CANCELADO: "danger",
 };
 
-export function StatusBadgeItemProtocolo({ status }: { status: StatusProtocoloItem }) {
-  return <span className={`badge ${TONES_ITEM[status]}`}>{LABELS_ITEM[status]}</span>;
+export function StatusBadgeItemProtocolo({
+  status,
+  quantidadeAtendida,
+}: {
+  status: StatusProtocoloItem;
+  /** Quando informado, distingue "Cancelado" (nada atendido) de "Cancelado (saldo)" — só o restante foi cancelado. */
+  quantidadeAtendida?: number;
+}) {
+  const label =
+    status === "CANCELADO" && quantidadeAtendida && quantidadeAtendida > 0 ? "Cancelado (saldo)" : LABELS_ITEM[status];
+  return <span className={`badge ${TONES_ITEM[status]}`}>{label}</span>;
 }
