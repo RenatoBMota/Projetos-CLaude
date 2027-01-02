@@ -23,9 +23,12 @@
 **GitHub:** RenatoBMota/Projetos-CLaude  
 **Função:** Repositório central de projetos construídos com Claude Code
 
-#### Subprojetos:
+#### Subprojetos dentro deste repo:
 - `mercado-livre-promo/` — Bot Node.js que busca promoções no ML e posta links de afiliado no WhatsApp
 - `awesome-n8n-templates/` — Cópia local de 655 templates n8n prontos (17 categorias)
+- `mostruario-paragominas/` — Sistema de controle de amostras de pisos/revestimentos (FastAPI + React + PostgreSQL)
+- `wms-rma/` — Sistema de gestão de devoluções RMA (Flask + SQLite + Docker)
+- `transferlog/` — Torre de controle de transferências entre unidades (Node.js + TypeScript + PostgreSQL)
 - `base-conhecimento.md` — Análise completa do catálogo de 110 ferramentas OSS
 
 ---
@@ -119,7 +122,69 @@
 
 ---
 
-### 8. WhatsApp-automação / WhatsApp-
+### 8. Mostruário Paragominas
+**GitHub:** RenatoBMota/Projetos-CLaude (pasta `mostruario-paragominas/`)  
+**Branch:** `ccr-7ccc277d-hy1c9p`  
+**Stack:** FastAPI + React 18 + TypeScript + Vite + PostgreSQL 16 + Docker + PWA  
+**URL produção:** `https://mostruario.renatomota.online`  
+**O que é:** Sistema web para controlar amostras de pisos e revestimentos expostas nas lojas. Cobre requisição, aprovação em 2 etapas, expedição, devolução, inventário e "Armazenado não exposto" (cruza estoque do Winthor com o mostruário).
+
+**Módulos:**
+- Mostruário (requisições, aprovação comercial + logística, expedição, devolução/estorno)
+- Consultar produto (vendedor na loja busca por código)
+- Inventário (contagem, ajuste, fechamento)
+- Armazenado não exposto (importa planilha Winthor, políticas de elegibilidade, solicitações de exposição)
+- Relatórios e painel gerencial (KPIs, gráficos, exportação Excel/CSV)
+
+**Status:** Em produção — versão na VPS **desatualizada** (rodar `scripts/atualizar.sh`)  
+**Problema conhecido:** Acesso bloqueado pelo firewall corporativo (funciona no 4G); TI precisa liberar `*.renatomota.online`
+
+---
+
+### 9. WMS-RMA
+**GitHub:** RenatoBMota/Projetos-CLaude (pasta `wms-rma/`)  
+**Branch:** `claude/wms-rma-enterprise-roadmap-nMj8E`  
+**Stack:** Flask 3.x + SQLAlchemy + SQLite + APScheduler + ReportLab + Docker  
+**URL produção:** `https://rma.renatomota.online`  
+**O que é:** Sistema de gestão de devoluções RMA — cobre abertura de chamado, triagem técnica, laudo, lotes de devolução por fornecedor, endereçamento físico no armazém, relatórios com KPIs e envio automático de e-mails.
+
+**Módulos:** RMA (fluxo completo), Triagem, Lotes, Armazém (hierarquia Zona→Módulo→Rua→Apart), Relatórios (aging, fornecedor, diário, atraso), Compradores, SLA, Usuários/permissões  
+**Relatórios automáticos:** 4 tipos (atraso, aging, diário, por fornecedor) via APScheduler + e-mail HTML com planilha anexa  
+**Pendência:** Container precisa ser reconstruído (`docker compose build`) para aplicar correção do import de compradores
+
+---
+
+### 10. TransferLog
+**GitHub:** RenatoBMota/Projetos-CLaude (pasta `transferlog/`)  
+**Branch:** `claude/transferlog-project-a9ez5s`  
+**Stack:** Node.js + TypeScript + Express + Prisma ORM + PostgreSQL 16 + React + Vite + Docker  
+**URL produção:** `https://transferlog.renatomota.online`  
+**O que é:** Torre de controle de transferências de mercadoria entre unidades (matriz e filiais) do Grupo Paragominas. Cobre o planejado (Protocolo) e o físico (NF-e importada com XML ou PDF/OCR).
+
+**Módulos:**
+- Transferência: upload NF-e (XML/OCR), separação, carregamento, conferência, divergências, tratativas, devoluções, SLA/OTIF
+- Protocolo: solicitações e ajustes gerenciais, conciliação automática NF×Protocolo, cancelar saldo
+- Dashboards: operacional e gerencial (OTIF, backlog, aging, custo de frete, transportadoras)
+- Base de estoque: catálogo código→descrição importado do ERP
+
+**Status:** Em produção, funcional  
+**Atualizar VPS:** `git pull && docker compose build backend web && docker compose up -d`
+
+---
+
+### 11. agente-da-Treinar (Training Hub)
+**GitHub:** RenatoBMota/agente-da-Treinar  
+**Stack:** Node.js 22.5+ + Express 5 + SQLite nativo + EJS + pdfkit + nodemailer + Docker  
+**O que é:** Sistema de gestão e agendamento de treinamentos de fornecedores. RH abre agenda; compradores agendam autonomamente; gera comprovante PDF com QR Code; envia e-mails automáticos e lembretes; aplica penalidades por cancelamento.
+
+**Funcionalidades:** Multifilial, assistente de agendamento em 4 etapas, penalidades por CNPJ, informativo versionado, 21 testes automáticos, PWA  
+**Parâmetros:** tudo configurável pelo RH sem mexer no código  
+**Deploy:** `bash deploy/instalar.sh <dominio>` (detecta Traefik do n8n)  
+**Status:** Funcional com seed de demonstração
+
+---
+
+### 12. WhatsApp-automação / WhatsApp-
 **GitHub:** RenatoBMota/WhatsApp-automa-o- e RenatoBMota/WhatsApp-  
 **Stack:** Não explorado ainda  
 **Status:** Repos mais antigos (jun/2026), possivelmente relacionados ao mercado-livre-promo
@@ -150,8 +215,11 @@
 
 ```
 Grupo Paragominas (home center)
-├── Controle-de-Verba    → verbas de fornecedores, ERP, cobrança
-└── LOGTRACK             → separação logística (R&J Logistics)
+├── Controle-de-Verba      → verbas de fornecedores, ERP, cobrança
+├── LOGTRACK               → separação logística (R&J Logistics)
+├── Mostruário Paragominas → amostras de pisos/revestimentos nas lojas
+├── WMS-RMA                → devoluções de mercadoria com fornecedores
+└── TransferLog            → transferências entre matriz e filiais (NF-e, OTIF)
 
 Plataformas SaaS / Comerciais
 ├── rbm-task             → gestão de tarefas/projetos (futuro SaaS)
@@ -160,7 +228,7 @@ Plataformas SaaS / Comerciais
 
 Automação / IA
 ├── mercado-livre-promo  → promoções ML → WhatsApp afiliado
-├── agente-da-Treinar    → agendamento treinamentos fornecedores
+├── agente-da-Treinar      → agendamento treinamentos de fornecedores (Training Hub)
 ├── N8n-Renato           → workflows n8n personalizados
 └── awesome-n8n-templates → 655 templates n8n de referência
 
