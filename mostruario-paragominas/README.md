@@ -4,6 +4,7 @@ Sistema web para controlar as amostras de pisos do mostruário das lojas,
 **da requisição até a devolução** (classificada em **Estoque**, **Descarte**
 ou **Perda**). O estoque do depósito continua no ERP.
 
+- Documento completo do projeto: [`docs/PROJETO.md`](docs/PROJETO.md)
 - Manual do usuário: [`docs/manual.md`](docs/manual.md)
 - Escopo e regras de negócio: [`docs/escopo.md`](docs/escopo.md)
 - Modelo de dados (PostgreSQL 16): [`db/schema.sql`](db/schema.sql)

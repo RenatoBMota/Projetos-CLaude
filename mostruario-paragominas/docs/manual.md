@@ -408,8 +408,8 @@ incentivo e depois abastece as lojas.
   departamento, fornecedor e busca. Exporta para Excel e CSV.
 
 Para o atacado aparecer, cadastre-o como filial (ex.: código ATC) e inclua as
-linhas dele na planilha de estoque do Winthor. A aba usa a última importação
-de cada filial.
+linhas dele na planilha de estoque do Winthor. A aba usa a planilha de
+estoque mais recente.
 
 ### Painel e relatórios
 
