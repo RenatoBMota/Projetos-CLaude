@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {% seo %}
+  {% include head-custom.html %}
+  <style>
+    :root {
+      --primary: #ff6d00;
+      --primary-dark: #e65100;
+      --bg: #ffffff;
+      --bg-alt: #f8f9fa;
+      --text: #24292e;
+      --text-muted: #586069;
+      --border: #e1e4e8;
+      --link: #0366d6;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      color: var(--text);
+      line-height: 1.6;
+      background: var(--bg);
+    }
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+    /* Header */
+    .site-header {
+      background: var(--text);
+      color: #fff;
+      padding: 12px 0;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .site-header .container {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .site-header a { color: #fff; text-decoration: none; }
+    .site-header .site-title { font-size: 1.1rem; font-weight: 700; }
+    .site-header nav a {
+      margin-left: 16px;
+      font-size: 0.9rem;
+      opacity: 0.85;
+    }
+    .site-header nav a:hover { opacity: 1; text-decoration: underline; }
+    .header-links { text-align: right; }
+    /* Main content */
+    main {
+      padding: 32px 0 64px;
+    }
+    h1 { font-size: 2rem; margin-bottom: 16px; line-height: 1.25; }
+    h2 { font-size: 1.5rem; margin-top: 40px; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+    h3 { font-size: 1.2rem; margin-top: 24px; margin-bottom: 8px; }
+    p { margin-bottom: 16px; }
+    a { color: var(--link); }
+    ul, ol { margin-bottom: 16px; padding-left: 24px; }
+    li { margin-bottom: 4px; }
+    code {
+      background: var(--bg-alt);
+      padding: 2px 6px;
+      border-radius: 3px;
+      font-size: 0.9em;
+    }
+    pre { background: var(--bg-alt); padding: 16px; border-radius: 6px; overflow-x: auto; margin-bottom: 16px; }
+    pre code { background: none; padding: 0; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 24px;
+      font-size: 0.92rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+    }
+    th { background: var(--bg-alt); font-weight: 600; }
+    tr:nth-child(even) { background: var(--bg-alt); }
+    /* Footer */
+    .site-footer {
+      border-top: 1px solid var(--border);
+      padding: 24px 0;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.85rem;
+    }
+    .site-footer a { color: var(--text-muted); }
+    /* Breadcrumb */
+    .breadcrumb {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-bottom: 16px;
+    }
+    .breadcrumb a { color: var(--text-muted); }
+    time { white-space: nowrap; }
+    [hidden] { display: none !important; }
+    .list, #browse, #import { scroll-margin-top: 7rem; }
+    #filter {
+      background: var(--bg-alt);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(0, 1fr);
+      gap: 8px 16px;
+      margin: 16px 0;
+    }
+    #filter label { font-size: 0.875rem; font-weight: 600; }
+    #filter label[for=trigger] { grid-column: 2; grid-row: 1; }
+    #filter input, #filter select {
+      font: inherit;
+      min-width: 0;
+      padding: 10px;
+      border: 1px solid #89939c;
+      border-radius: 6px;
+      background: white;
+    }
+    #filter output { grid-column: 1 / -1; font-size: .95rem; }
+    .directory { display: flex; flex-wrap: wrap; gap: 8px; }
+    .directory a {
+      font-size: .9rem;
+      padding: 4px 10px;
+      background: #eff6fc;
+      border-radius: 6px;
+    }
+    summary { cursor: pointer; font-weight: 600; margin: 1rem 0; }
+    .list { overflow-wrap: anywhere; }
+    article { padding: 16px 0; border-top: 1px solid var(--border); }
+    article h3, article p { margin: 0 0 6px; }
+    article summary { margin: .4rem 0; font-size: .9rem; }
+    article:target { background: var(--bg-alt); outline: 2px solid var(--primary); }
+    article, h2 { scroll-margin-top: 6rem; }
+    article small { color: #525e69; }
+    main h1 { letter-spacing: -.025em; }
+    @media (max-width: 600px) {
+      .site-header { position: static; }
+      .header-links { text-align: left; }
+      .site-header nav a { margin: 0 8px 0 0; }
+      .list, #browse, #import { scroll-margin-top: 1rem; }
+      #filter { display: flex; flex-direction: column; }
+      #filter input, #filter select { width: 100%; }
+      h1 { font-size: 1.6rem; }
+    }
+
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container">
+      <a href="{{ site.baseurl }}/" class="site-title">Awesome n8n Templates</a>
+      <div class="header-links">
+        <nav>
+          <a href="{{ site.baseurl }}/">Home</a>
+          <a href="https://github.com/enescingoz/awesome-n8n-templates">GitHub</a>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="container">
+      {{ content }}
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>
+        <a href="https://github.com/enescingoz/awesome-n8n-templates">GitHub Repository</a> &middot;
+        <a href="{{ site.baseurl }}/llms.txt">Catalog for AI tools</a> &middot;
+        <a href="{{ site.baseurl }}/sitemap.xml">Sitemap</a> &middot;
+        CC-BY-4.0 License
+      </p>
+      <p><a href="https://github.com/enescingoz/awesome-n8n-templates/graphs/contributors">Contributors</a> &middot; Curated by <a href="https://github.com/enescingoz">Enes Cingoz</a></p>
+    </div>
+  </footer>
+</body>
+</html>
